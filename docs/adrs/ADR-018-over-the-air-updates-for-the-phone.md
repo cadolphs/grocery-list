@@ -17,7 +17,13 @@ New JavaScript reaches the maintainer's Android phone as an over-the-air update
   default preset.
 - **When an update applies**: the library checks at launch, downloads in the
   background and runs the newest downloaded update on the next cold start.
-  Launch never waits for the network.
+  Launch never waits for the network. The app also checks each time it
+  returns to the foreground, and reloads on resume when an update is already
+  downloaded and the app was in the background for more than 30 minutes
+  (`shouldReloadOnResume` in `src/domain/reload-rule.ts`). It never reloads
+  while in use: the decision is made at the moment of resume, so an update
+  that finishes downloading after it waits for a later long break or a cold
+  start.
 - **Code shape**: the mechanism sits behind the `AppUpdater` port
   (`src/ports/app-updater.ts`): check and fetch, reload, running version. The
   `expo-updates` adapter serves iOS and Android. The null adapter serves web
@@ -54,6 +60,11 @@ app is deployed by Firebase Hosting (`docs/deploy.md`).
 
 A blocking fetch at launch was rejected: a store with weak signal is the worst
 place for one.
+
+Android can keep the app in memory for days, so a cold start alone would leave
+the phone on old code. The 30-minute threshold keeps a quick switch to another
+app and back from reloading in the middle of a trip. Trip, staples, areas and
+section order live in storage, so a reload loses nothing.
 
 ## Revisit if
 
