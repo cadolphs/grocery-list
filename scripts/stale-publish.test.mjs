@@ -122,6 +122,20 @@ describe('decide', () => {
     assert.throws(() => decide({ sha: '', publishedSha: NEW, git }), /SHA/);
   });
 
+  it('flags a publish it could not check, and only that', () => {
+    const unknown = '4444444444444444444444444444444444444444';
+    const notKnown = { knows: () => false, isAncestor: () => true };
+
+    assert.equal(decide({ sha: OLD, publishedSha: null, git }).compared, false);
+    assert.equal(
+      decide({ sha: OLD, publishedSha: unknown, git: notKnown }).compared,
+      false,
+    );
+    assert.equal(decide({ sha: NEW, publishedSha: OLD, git }).compared, true);
+    assert.equal(decide({ sha: OLD, publishedSha: NEW, git }).compared, true);
+    assert.equal(decide({ sha: NEW, publishedSha: NEW, git }).compared, true);
+  });
+
   it('says why it publishes', () => {
     assert.match(
       decide({ sha: NEW, publishedSha: OLD, git }).reason,

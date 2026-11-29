@@ -47,15 +47,24 @@ export const newestPublishedSha = (channelView) => {
 };
 
 // git: { knows(sha), isAncestor(ancestor, descendant) }.
-// Returns { publish: boolean, reason }.
+// Returns { publish: boolean, compared: boolean, reason }. `compared` is false
+// when the order of the two commits could not be established, so the publish
+// went ahead unchecked; the caller warns, because a check that never compares
+// (say, after a change in the `eas` output) would otherwise stay green and
+// silent.
 export const decide = ({ sha, publishedSha, git }) => {
   if (!sha) {
     throw new Error('No commit SHA given for this run.');
   }
-  const publish = (reason) => ({ publish: true, reason });
+  const publish = (reason) => ({ publish: true, compared: true, reason });
+  const publishUnchecked = (reason) => ({
+    publish: true,
+    compared: false,
+    reason,
+  });
 
   if (!publishedSha) {
-    return publish(
+    return publishUnchecked(
       `The newest update on channel ${CHANNEL} names no commit, or could not be read.`,
     );
   }
@@ -65,13 +74,14 @@ export const decide = ({ sha, publishedSha, git }) => {
     );
   }
   if (!git.knows(publishedSha)) {
-    return publish(
+    return publishUnchecked(
       `Channel ${CHANNEL} has ${short(publishedSha)}, a commit git does not know.`,
     );
   }
   if (git.isAncestor(sha, publishedSha)) {
     return {
       publish: false,
+      compared: true,
       reason: `Channel ${CHANNEL} already has ${short(publishedSha)}, a newer commit than ${short(sha)}.`,
     };
   }
@@ -92,6 +102,7 @@ export const run = ({ sha, readChannel, git }) => {
   } catch (error) {
     return {
       publish: true,
+      compared: false,
       reason: `Could not compare with channel ${CHANNEL}: ${error instanceof Error ? error.message : error}`,
     };
   }
@@ -140,6 +151,13 @@ const main = () => {
   console.log(
     `${result.publish ? 'Publishing' : 'Not publishing'} ${short(sha)}. ${result.reason}`,
   );
+  // Expected once, before the first update exists; repeated, it means the
+  // check has stopped working (docs/deploy.md).
+  if (!result.compared) {
+    console.log(
+      `::warning title=Stale-publish check did not compare::${result.reason}`,
+    );
+  }
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `publish=${result.publish}\n`);
   }

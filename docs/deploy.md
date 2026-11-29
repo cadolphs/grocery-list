@@ -138,7 +138,11 @@ git push origin main
   commit"), and the phone-build job is skipped. Nothing to do. In every other
   case it publishes: same commit (a re-run), channel unreadable or empty, a
   message that is not a SHA (an update published by hand), a commit git does
-  not know.
+  not know, or the check itself crashing. When it publishes without having
+  compared, the run carries a warning, "Stale-publish check did not compare".
+  That is expected once, before the first update exists. On every run it
+  means the check has stopped working (most likely the `eas channel:view`
+  output changed) and the guard is off until the script is fixed.
 - The phone checks at launch and each time the app returns to the
   foreground, and downloads in the background. Launch never waits for the
   network. A downloaded update starts running at one of two moments:
@@ -190,7 +194,9 @@ How CI decides (`scripts/phone-build.mjs`, the second job of
   Builds that are queued or running count; failed and canceled ones do not.
 - The newest build is queued or running and EAS has not recorded its runtime
   version yet: a build is already on its way, so nothing happens and the job
-  stays green.
+  stays green. If this merge is a second native change, that build does not
+  contain it and this run does not notice; the next merge, or a re-run of the
+  job once the build has its runtime version, does.
 - Same: nothing happens. This is every JavaScript-only merge.
 - Different: it starts a `phone` build, opens the install issue, then closes
   older install issues as superseded. This also happens when a native change
