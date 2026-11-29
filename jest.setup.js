@@ -40,6 +40,19 @@ jest.mock('firebase/firestore', () => ({
   setDoc: jest.fn(),
 }));
 
+// Tests never load the native update module (ADR-018). Jest resolves `.native`
+// files, so the platform app updater is mapped back to its web twin (the null
+// adapter), and a stray import of expo-updates fails the test that makes it.
+jest.mock('./src/adapters/platform-app-updater', () =>
+  jest.requireActual('./src/adapters/platform-app-updater.ts'),
+);
+
+jest.mock('expo-updates', () => {
+  throw new Error(
+    'expo-updates was loaded in a test. Use createNullAppUpdater (src/adapters/null/null-app-updater.ts) instead.',
+  );
+});
+
 // Production wraps the app root in GestureHandlerRootView (App.tsx); a sweep
 // row's GestureDetector throws outside one. Every render gets the same root,
 // so tests that render a screen directly match the app (ADR-014).

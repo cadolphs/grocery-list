@@ -40,7 +40,14 @@ const formatSweepProgress = (
   totalAreas: number,
 ): string => `${completedCount} of ${totalAreas} areas complete`;
 
-export const HomeView = (): React.JSX.Element => {
+export type HomeViewProps = {
+  // Label of the running code (ADR-018); the settings menu shows it when set.
+  readonly runningVersion?: string;
+};
+
+export const HomeView = ({
+  runningVersion,
+}: HomeViewProps = {}): React.JSX.Element => {
   const { areas } = useAreas();
   const {
     items,
@@ -282,6 +289,11 @@ export const HomeView = (): React.JSX.Element => {
           >
             <Text style={styles.settingsMenuItemText}>Section Order</Text>
           </Pressable>
+          {runningVersion !== undefined ? (
+            <Text testID="running-version" style={styles.runningVersionText}>
+              Version {runningVersion}
+            </Text>
+          ) : null}
         </View>
       </View>
     );
@@ -590,5 +602,11 @@ const styles = StyleSheet.create({
     fontSize: theme.font.size.md,
     color: theme.color.text,
     fontWeight: theme.font.weight.bold,
+  },
+  runningVersionText: {
+    fontSize: theme.font.size.sm,
+    color: theme.color.textMuted,
+    fontWeight: theme.font.weight.regular,
+    marginTop: theme.space.sm,
   },
 });

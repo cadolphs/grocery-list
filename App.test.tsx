@@ -21,10 +21,26 @@ jest.mock('./src/hooks/useAppInitialization', () => ({
 
 // Mock AppShell to avoid deep rendering of the full app tree
 jest.mock('./src/ui/AppShell', () => ({
-  AppShell: () => {
+  AppShell: ({ runningVersion }: { runningVersion?: string }) => {
     const { Text } = require('react-native');
-    return <Text>Home</Text>;
+    return (
+      <>
+        <Text>Home</Text>
+        <Text testID="shell-running-version">{runningVersion}</Text>
+      </>
+    );
   },
+}));
+
+// A fake app updater in place of the platform one, to count launch checks.
+// (jest.setup.js already keeps the native expo-updates adapter out of Jest.)
+const mockCheckAndFetch = jest.fn(async () => false);
+jest.mock('./src/adapters/platform-app-updater', () => ({
+  createPlatformAppUpdater: () => ({
+    checkAndFetch: () => mockCheckAndFetch(),
+    reload: async () => {},
+    runningVersion: () => 'abc1234',
+  }),
 }));
 
 beforeEach(() => {
@@ -65,6 +81,20 @@ describe('App', () => {
     expect(getByText('Sign In')).toBeTruthy();
   });
 
+  test('checks for an app update on launch, before anyone is signed in', () => {
+    mockUseAuth.mockReturnValue({
+      user: null,
+      loading: true,
+      signIn: jest.fn(),
+      signUp: jest.fn(),
+      signOut: jest.fn(),
+    });
+
+    render(<App />);
+
+    expect(mockCheckAndFetch).toHaveBeenCalledTimes(1);
+  });
+
   test('shows main app when user is authenticated', async () => {
     mockUseAuth.mockReturnValue({
       user: { uid: 'test-user', email: 'test@example.com' },
@@ -87,10 +117,11 @@ describe('App', () => {
       needsAuth: false,
     });
 
-    const { getByText } = render(<App />);
+    const { getByText, getByTestId } = render(<App />);
 
     await waitFor(() => {
       expect(getByText('Home')).toBeTruthy();
     });
+    expect(getByTestId('shell-running-version')).toHaveTextContent('abc1234');
   });
 });
