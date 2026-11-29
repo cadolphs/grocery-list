@@ -117,9 +117,10 @@ via `workflow_run`. It checks out the commit CI ran on and publishes it with
 ```
 git push origin main
       ->  ci.yml               (npm run verify)
-      ->  publish-update.yml   (npm ci, eas update --channel main)
+      ->  publish-update.yml   (npm ci, stale check, eas update --channel main)
             ->  job "Phone build on a native change": usually does nothing
-      ->  phone: downloads at the next launch, runs it at the launch after
+      ->  phone: downloads at the next launch or return to the app, runs it
+          at the next cold start or return after 30+ minutes away
 ```
 
 - No label, approval or command. Nothing else publishes an update, and nobody
@@ -128,9 +129,28 @@ git push origin main
   failure in one does not stop the other.
 - A red CI run publishes nothing. The weekly scheduled CI run publishes
   nothing either: its commit is already out.
-- The phone checks at launch, downloads in the background and runs the new
-  code on the next cold start. So after a merge: open the app, close it, open
-  it again. Launch never waits for the network.
+- **An older commit is never published over a newer one.** Runs publish in
+  the order CI finishes, and an old run can be re-run. Before `eas update`,
+  `scripts/stale-publish.mjs` reads the newest update on channel `main`; its
+  message is the full SHA of the commit it was made from. If that commit is a
+  descendant of the run's commit, the run publishes nothing, stays green and
+  says so in its summary ("not published ... already has ... a newer
+  commit"), and the phone-build job is skipped. Nothing to do. In every other
+  case it publishes: same commit (a re-run), channel unreadable or empty, a
+  message that is not a SHA (an update published by hand), a commit git does
+  not know.
+- The phone checks at launch and each time the app returns to the
+  foreground, and downloads in the background. Launch never waits for the
+  network. A downloaded update starts running at one of two moments:
+  - the next **cold start** (the app was closed, not just left), or
+  - **reload on resume**: a return to the app after more than 30 minutes in
+    the background, if the update was already downloaded by then.
+
+  The app never reloads while in use. An update that finishes downloading
+  during a session waits for the next return after 30+ minutes away, or the
+  next cold start. A reload loses nothing: trip, staples, areas and section
+  order are in storage. To get a merge onto the phone right now: open the
+  app, close it, open it again.
 - An update only reaches a build with the same runtime version (a fingerprint
   of the native layer). A merge that changes the native layer publishes an
   update the installed build ignores until a new `phone` build is installed.
@@ -141,7 +161,7 @@ git push origin main
 ### Install issue: a native change needs a new phone build
 
 An open issue titled **Install new phone build (runtime ...)** with the
-`ready-for-human` label means: a merge changed the native layer, CI started a
+`ready-for-human` and `P2` labels means: a merge changed the native layer, CI started a
 new `phone` build, and the phone will not get any newer code until that build
 is installed. The phone keeps working on the code it has. At most one such
 issue is open: a newer one closes the older one.
@@ -168,6 +188,9 @@ How CI decides (`scripts/phone-build.mjs`, the second job of
 - It takes the runtime version of the update it just published and compares
   it with the runtime version EAS recorded for the newest `phone` build.
   Builds that are queued or running count; failed and canceled ones do not.
+- The newest build is queued or running and EAS has not recorded its runtime
+  version yet: a build is already on its way, so nothing happens and the job
+  stays green.
 - Same: nothing happens. This is every JavaScript-only merge.
 - Different: it starts a `phone` build, opens the install issue, then closes
   older install issues as superseded. This also happens when a native change
@@ -176,20 +199,46 @@ How CI decides (`scripts/phone-build.mjs`, the second job of
   green. The first `phone` build is made and installed by hand
   (`eas build --profile phone --platform android`, maintainer only); CI takes
   over from the second native change on.
-- The job cannot stop the publish: it runs after it. A red job means the
-  update is out but the check did not complete (Expo or GitHub error, a build
-  that could not be started, an issue that could not be opened). Re-run the
+- Different, but 2 `phone` builds were already started in the last 24 hours:
+  nothing is started and the job fails. See [Build brake](#build-brake).
+- The job cannot stop the publish: it runs after it. A red job without "build
+  brake" in its summary means the update is out but the check did not
+  complete (Expo or GitHub error, a build that could not be started, an issue
+  that could not be opened, no `phone` build with a runtime version). Re-run the
   failed job: if the build was already started, the re-run sees it and starts
   no second one. In that one case no issue exists for it; find the build with
   `eas build:list --platform android --build-profile phone`.
 - Preview a decision without starting anything:
   `RUNTIME_VERSION=<from the run summary> node scripts/phone-build.mjs --dry-run`.
 
-If **every** merge opens an install issue, the runtime version computed in CI
-differs from the one of the build for reasons other than native changes.
-Compare two fingerprints with `eas fingerprint:compare`, and check that
-`app.json` reads no environment variables and that `fingerprint.config.js`
-still skips npm scripts and `.gitignore`.
+#### Build brake
+
+CI starts at most **2 `phone` builds in any 24 hours**
+(`MAX_BUILDS_PER_DAY` in `scripts/phone-build.mjs`). It counts every `phone`
+build in the EAS build list created in the last 24 hours, whatever its status
+and whoever started it. When a merge needs a build past that limit, the job
+"Phone build on a native change" goes **red** with "needed but not started
+(build brake)" in its summary: no build, no issue, older install issues stay
+open. The update itself is published.
+
+Two real native changes in a day pass. A third build in a day almost always
+means one of:
+
+- **The runtime version computed in CI never equals the one EAS records for
+  the build**, so every merge looks like a native change. Compare the runtime
+  version in the publish run's summary with the newest build's
+  (`eas build:list --platform android --build-profile phone`), and two
+  fingerprints with `eas fingerprint:compare`. Check that `app.json` reads no
+  environment variables and that `fingerprint.config.js` still skips npm
+  scripts and `.gitignore`.
+- **The builds keep failing**, so each merge retries. Open the newest build's
+  page and fix the cause.
+
+Re-running the job does not help while the limit holds. The brake lifts by
+itself once fewer than 2 builds are younger than 24 hours; the next merge to
+`main` (or a re-run of the job then) decides again. If the phone needs the
+build sooner, the maintainer starts it by hand
+(`eas build --profile phone --platform android`).
 
 ### Health check: what is running
 
@@ -204,7 +253,9 @@ gh run list --workflow=publish-update.yml --limit 10
 
 - Same SHA: the phone runs `main`.
 - Older SHA: the update is not applied yet. Close and reopen the app, up to
-  twice. Still old: check that the publish run for that commit is green, then
+  twice. Still old: check that the publish run for that commit is green (a
+  green run that says "not published" was skipped for a newer commit; look at
+  that commit's run), then
   compare the runtime version in its summary with the installed build
   (`eas build:list --platform android --build-profile phone`).
 - `Version embedded`: the code inside the installed build is running; no

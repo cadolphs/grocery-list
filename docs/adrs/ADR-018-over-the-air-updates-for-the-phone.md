@@ -18,9 +18,17 @@ New JavaScript reaches the maintainer's Android phone as an over-the-air update
 - **Native change**: after each publish, CI compares the update's runtime
   version with the one EAS recorded for the newest `phone` build
   (`scripts/phone-build.mjs`). If they differ it starts a `phone` build and
-  opens an "Install new phone build" issue (`ready-for-human`), closing older
-  ones. The maintainer sideloads the APK; the first `phone` build is made by
-  hand (`docs/deploy.md`).
+  opens an "Install new phone build" issue (`ready-for-human`, `P2`), closing
+  older ones. A queued or running build with no runtime version recorded yet
+  counts as on its way: nothing is started. At most 2 `phone` builds are
+  started in any 24 hours; past that CI starts nothing and the job fails
+  (the build brake). The maintainer sideloads the APK; the first `phone`
+  build is made by hand (`docs/deploy.md`).
+- **Publish order**: an update's message is the full SHA of its commit. A run
+  publishes nothing when the newest update on the channel was made from a
+  descendant of its commit (`scripts/stale-publish.mjs`), so an older commit
+  never replaces a newer one. When that cannot be read or compared, it
+  publishes.
 - **When an update applies**: the library checks at launch, downloads in the
   background and runs the newest downloaded update on the next cold start.
   Launch never waits for the network. The app also checks each time it
@@ -63,6 +71,13 @@ version and no update would ever match the installed build.
 Web gets the null adapter by platform file, not by asking the library: on web
 `expo-updates` reports itself enabled and its reload reloads the page. The web
 app is deployed by Firebase Hosting (`docs/deploy.md`).
+
+Publish runs execute in the order CI finishes, not the order of the commits,
+and any old run can be re-run; without the order check either would put the
+phone back on older code. The check fails open, because a missed publish is
+worse than a repeated one. The build brake is there because a runtime version
+that never matches would otherwise start a build and open an issue on every
+merge, unattended; two real native changes in one day still pass.
 
 A blocking fetch at launch was rejected: a store with weak signal is the worst
 place for one.
