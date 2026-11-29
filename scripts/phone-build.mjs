@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+// After an over-the-air update is published: does the phone need a new build
+// to receive it? (ADR-018, issue #122.)
+//
+// An update only reaches a build with the same runtime version. This compares
+// the runtime version of the update just published with the one EAS recorded
+// for the newest `phone` build. On a difference it starts a `phone` build,
+// opens an "install" issue with the build link and closes older ones.
+//
+// Zero npm dependencies; Node built-ins only. Needs `eas` and `gh` on PATH.
+//
+// Usage (CI, .github/workflows/publish-update.yml):
+//   RUNTIME_VERSION=<of the published update> SHA=<commit> \
+//     node scripts/phone-build.mjs [--dry-run]
+// `--dry-run` only reads (build list, issue list) and prints the decision.
+//
+// Exit codes: 0 ok (whatever was decided), 2 unexpected error.
+
+import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const LIVE = ['NEW', 'IN_QUEUE', 'IN_PROGRESS', 'FINISHED'];
+
+export const ISSUE_TITLE = 'Install new phone build';
+export const ISSUE_LABEL = 'ready-for-human';
+
+const newestFirst = (a, b) => b.createdAt.localeCompare(a.createdAt);
+
+const isInstallIssue = (issue) => issue.title.startsWith(ISSUE_TITLE);
+
+// builds: `eas build:list --json` entries for the `phone` profile.
+// openIssues: open issues as { number, title }.
+// Returns { action: 'none' | 'build', reason, supersedes: issue numbers }.
+export const decide = ({ runtimeVersion, builds, openIssues }) => {
+  if (!runtimeVersion) {
+    throw new Error('No runtime version given for this commit.');
+  }
+  const none = (reason) => ({ action: 'none', reason, supersedes: [] });
+
+  if (!builds.some((build) => build.status === 'FINISHED')) {
+    return none(
+      'No finished phone build yet. The first phone build is made and installed by hand (docs/deploy.md).',
+    );
+  }
+
+  // Queued and running builds count, so the next merge does not start a
+  // second build. Failed and canceled ones do not, so they are retried.
+  const [newest] = builds
+    .filter((build) => LIVE.includes(build.status))
+    .sort(newestFirst);
+  const built = newest.runtime?.version;
+  if (!built) {
+    throw new Error(
+      `Phone build ${newest.id} records no runtime version; cannot compare.`,
+    );
+  }
+  if (built === runtimeVersion) {
+    return none(
+      `The newest phone build (${newest.id}) has the same runtime version, ${built}.`,
+    );
+  }
+  return {
+    action: 'build',
+    reason: `The newest phone build (${newest.id}) has runtime version ${built}; this commit has ${runtimeVersion}.`,
+    supersedes: openIssues.filter(isInstallIssue).map((issue) => issue.number),
+  };
+};
+
+export const buildUrl = (build) =>
+  `https://expo.dev/accounts/${build.app.ownerAccount.name}/projects/${build.app.slug}/builds/${build.id}`;
+
+export const installIssue = ({ runtimeVersion, sha, url }) => ({
+  title: `${ISSUE_TITLE} (runtime ${runtimeVersion.slice(0, 7)})`,
+  body: [
+    `Commit ${sha} changed the native layer, so the phone needs a new build before it receives over-the-air updates again. Until then it keeps running the code it has.`,
+    '',
+    `**Build:** ${url}`,
+    '',
+    '1. Wait until the build has finished (the page shows the status).',
+    '2. Open the link on the phone, download the APK and install it over the existing app.',
+    '3. Open the app, close it, open it again. The settings menu should show the SHA of `main`.',
+    '4. Close this issue.',
+    '',
+    `Runtime version: \`${runtimeVersion}\``,
+    '',
+    'If the build failed or its download link expired (about two weeks), see "Install issue" in docs/deploy.md.',
+  ].join('\n'),
+});
+
+// Decides, then acts through the injected effects. Order matters: no issue
+// without a build link, and the older issue stays open until the new one
+// exists. Any effect may throw; nothing after it runs.
+export const run = ({
+  runtimeVersion,
+  sha,
+  dryRun = false,
+  listPhoneBuilds,
+  listOpenIssues,
+  startPhoneBuild,
+  openIssue,
+  closeIssue,
+}) => {
+  const decision = decide({
+    runtimeVersion,
+    builds: listPhoneBuilds(),
+    openIssues: listOpenIssues(),
+  });
+  if (decision.action === 'none' || dryRun) return decision;
+
+  const url = buildUrl(startPhoneBuild());
+  const issue = openIssue(installIssue({ runtimeVersion, sha, url }));
+  for (const number of decision.supersedes) {
+    closeIssue({ number, supersededBy: issue });
+  }
+  return { ...decision, url, issue };
+};
+
+const exec = (command, args) =>
+  execFileSync(command, args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+
+const effects = {
+  listPhoneBuilds: () =>
+    JSON.parse(
+      exec('eas', [
+        'build:list',
+        ...['--platform', 'android', '--build-profile', 'phone'],
+        ...['--limit', '20', '--json', '--non-interactive'],
+      ]),
+    ),
+  startPhoneBuild: () =>
+    JSON.parse(
+      exec('eas', [
+        'build',
+        ...['--profile', 'phone', '--platform', 'android'],
+        ...['--non-interactive', '--no-wait', '--json'],
+      ]),
+    )[0],
+  listOpenIssues: () =>
+    JSON.parse(
+      exec('gh', [
+        ...['issue', 'list', '--state', 'open', '--label', ISSUE_LABEL],
+        ...['--limit', '100', '--json', 'number,title'],
+      ]),
+    ),
+  // `gh issue create` prints the new issue's URL.
+  openIssue: ({ title, body }) =>
+    Number(
+      exec('gh', [
+        ...['issue', 'create', '--title', title, '--body', body],
+        ...['--label', ISSUE_LABEL],
+      ])
+        .trim()
+        .split('/')
+        .pop(),
+    ),
+  closeIssue: ({ number, supersededBy }) =>
+    exec('gh', [
+      ...['issue', 'close', String(number), '--reason', 'not planned'],
+      ...['--comment', `Superseded by #${supersededBy}.`],
+    ]),
+};
+
+const report = (result, dryRun) =>
+  [
+    `**Phone build** ${result.action === 'none' ? 'not needed' : dryRun ? 'needed (dry run, nothing started)' : 'started'}. ${result.reason}`,
+    ...(result.url
+      ? [`Build: ${result.url}`, `Install issue: #${result.issue}`]
+      : []),
+  ].join('\n');
+
+const main = () => {
+  const dryRun = process.argv.includes('--dry-run');
+  const result = run({
+    runtimeVersion: process.env.RUNTIME_VERSION ?? '',
+    sha: process.env.SHA ?? '',
+    dryRun,
+    ...effects,
+  });
+  const text = report(result, dryRun);
+  console.log(text);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
+  }
+};
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(2);
+  }
+}
