@@ -118,6 +118,7 @@ via `workflow_run`. It checks out the commit CI ran on and publishes it with
 git push origin main
       ->  ci.yml               (npm run verify)
       ->  publish-update.yml   (npm ci, eas update --channel main)
+            ->  job "Phone build on a native change": usually does nothing
       ->  phone: downloads at the next launch, runs it at the launch after
 ```
 
@@ -134,7 +135,61 @@ git push origin main
   of the native layer). A merge that changes the native layer publishes an
   update the installed build ignores until a new `phone` build is installed.
   The run summary of `publish-update.yml` shows the runtime version it
-  published for.
+  published for. CI starts that build and tells you: see
+  [Install issue](#install-issue-a-native-change-needs-a-new-phone-build).
+
+### Install issue: a native change needs a new phone build
+
+An open issue titled **Install new phone build (runtime ...)** with the
+`ready-for-human` label means: a merge changed the native layer, CI started a
+new `phone` build, and the phone will not get any newer code until that build
+is installed. The phone keeps working on the code it has. At most one such
+issue is open: a newer one closes the older one.
+
+What to do:
+
+1. Open the build link in the issue. Wait until the build has finished.
+2. On the phone, open the same link, download the APK and install it over the
+   existing app (Android asks to confirm; data is kept).
+3. Open the app, close it, open it again, and check the version line
+   ([Health check](#health-check-what-is-running)).
+4. Close the issue.
+
+If the build failed, or its download link expired (EAS keeps the APK about two
+weeks): start a new one yourself with
+`eas build --profile phone --platform android`, install it, and close the
+issue. After a failed build you can also wait: the next merge to `main` sees
+that no working build has the current runtime version and starts a build and
+a fresh issue. An expired link is not noticed; that build still counts.
+
+How CI decides (`scripts/phone-build.mjs`, the second job of
+`publish-update.yml`, after the update is published):
+
+- It takes the runtime version of the update it just published and compares
+  it with the runtime version EAS recorded for the newest `phone` build.
+  Builds that are queued or running count; failed and canceled ones do not.
+- Same: nothing happens. This is every JavaScript-only merge.
+- Different: it starts a `phone` build, opens the install issue, then closes
+  older install issues as superseded. This also happens when a native change
+  is reverted: the phone may already run the newer build.
+- **No finished `phone` build at all: nothing happens**, and the job stays
+  green. The first `phone` build is made and installed by hand
+  (`eas build --profile phone --platform android`, maintainer only); CI takes
+  over from the second native change on.
+- The job cannot stop the publish: it runs after it. A red job means the
+  update is out but the check did not complete (Expo or GitHub error, a build
+  that could not be started, an issue that could not be opened). Re-run the
+  failed job: if the build was already started, the re-run sees it and starts
+  no second one. In that one case no issue exists for it; find the build with
+  `eas build:list --platform android --build-profile phone`.
+- Preview a decision without starting anything:
+  `RUNTIME_VERSION=<from the run summary> node scripts/phone-build.mjs --dry-run`.
+
+If **every** merge opens an install issue, the runtime version computed in CI
+differs from the one of the build for reasons other than native changes.
+Compare two fingerprints with `eas fingerprint:compare`, and check that
+`app.json` reads no environment variables and that `fingerprint.config.js`
+still skips npm scripts and `.gitignore`.
 
 ### Health check: what is running
 
@@ -186,7 +241,8 @@ channel back from a laptop with `eas update:rollback`. Agents never do
 
 `publish-update.yml` and `eas-preview.yml` authenticate to Expo with the
 repository secret **`EXPO_TOKEN`** (an expo.dev access token). The update
-bundle needs no other secret. A publish run that fails at the Expo setup or
+bundle needs no other secret. Install issues are opened with the workflow's
+own `GITHUB_TOKEN`; only the `phone-build` job has `issues: write`. A publish run that fails at the Expo setup or
 `eas update` step with an authentication error means the token expired or was
 revoked: create a new one on expo.dev and update the secret.
 
@@ -232,8 +288,11 @@ new account's JSON, and finally disable the old account.
   the same commit.
 - **Phone on an old runtime.** After a merge that changes the native layer,
   updates are published for a runtime version the installed build does not
-  have, and the phone stays on its current code without any error. Detecting
-  this and opening an install issue is issue #122.
+  have, and the phone stays on its current code without any error. CI opens
+  an install issue for it (see
+  [Install issue](#install-issue-a-native-change-needs-a-new-phone-build));
+  until the first `phone` build exists, and when the `phone-build` job is
+  red, nothing does.
 - **Firebase free-tier quota.** The site is hosted on Firebase Hosting's
   Spark (free) plan. Hitting the egress quota returns 429 and there is no
   paging; configure a Firebase console email alert as a one-time setup.

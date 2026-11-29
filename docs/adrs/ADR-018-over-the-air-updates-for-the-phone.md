@@ -15,6 +15,12 @@ New JavaScript reaches the maintainer's Android phone as an over-the-air update
   needs a new `phone` build. `fingerprint.config.js` keeps npm scripts and
   `.gitignore` out of the fingerprint; everything else follows the library's
   default preset.
+- **Native change**: after each publish, CI compares the update's runtime
+  version with the one EAS recorded for the newest `phone` build
+  (`scripts/phone-build.mjs`). If they differ it starts a `phone` build and
+  opens an "Install new phone build" issue (`ready-for-human`), closing older
+  ones. The maintainer sideloads the APK; the first `phone` build is made by
+  hand (`docs/deploy.md`).
 - **When an update applies**: the library checks at launch, downloads in the
   background and runs the newest downloaded update on the next cold start.
   Launch never waits for the network.
