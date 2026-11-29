@@ -194,6 +194,7 @@ export default tseslint.config(
       '.expo/',
       '.claude/worktrees/',
       'babel.config.js',
+      'fingerprint.config.js',
       'jest.setup.js',
       'stryker.config.mjs',
     ],

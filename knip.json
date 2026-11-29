@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/*.mjs"],
+  "entry": ["scripts/*.mjs", "fingerprint.config.js"],
   "ignore": ["docs/**"],
   "ignoreExportsUsedInFile": true,
   "exclude": ["unlisted", "unresolved", "binaries"]
