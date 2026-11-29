@@ -14,7 +14,8 @@
 //     node scripts/phone-build.mjs [--dry-run]
 // `--dry-run` only reads (build list, issue list) and prints the decision.
 //
-// Exit codes: 0 ok (whatever was decided), 2 unexpected error.
+// Exit codes: 0 ok (a build was started or none was needed), 1 a build is
+// needed but the brake is on (MAX_BUILDS_PER_DAY), 2 unexpected error.
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -22,6 +23,12 @@ import { pathToFileURL } from 'node:url';
 
 const IN_FLIGHT = ['NEW', 'IN_QUEUE', 'IN_PROGRESS'];
 const IN_FLIGHT_OR_FINISHED = [...IN_FLIGHT, 'FINISHED'];
+
+// The brake: no more than this many phone builds started in any 24 hours,
+// whatever their status. A runtime version that never matches the one EAS
+// records would otherwise start a build on every merge.
+export const MAX_BUILDS_PER_DAY = 2;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ISSUE_TITLE = 'Install new phone build';
 export const ISSUE_LABEL = 'ready-for-human';
@@ -32,8 +39,14 @@ const isInstallIssue = (issue) => issue.title.startsWith(ISSUE_TITLE);
 
 // builds: `eas build:list --json` entries for the `phone` profile.
 // openIssues: open issues as { number, title }.
-// Returns { action: 'none' | 'build', reason, supersedes: issue numbers }.
-export const decide = ({ runtimeVersion, builds, openIssues }) => {
+// Returns { action: 'none' | 'build' | 'blocked', reason, supersedes: issue
+// numbers }. 'blocked': a build is needed but the brake is on.
+export const decide = ({
+  runtimeVersion,
+  builds,
+  openIssues,
+  now = new Date(),
+}) => {
   if (!runtimeVersion) {
     throw new Error('No runtime version given for this commit.');
   }
@@ -71,9 +84,26 @@ export const decide = ({ runtimeVersion, builds, openIssues }) => {
       `The newest phone build (${compared.id}) has the same runtime version, ${newestBuildRuntimeVersion}.`,
     );
   }
+  const difference = `The newest phone build (${compared.id}) has runtime version ${newestBuildRuntimeVersion}; this commit has ${runtimeVersion}.`;
+
+  const startedLastDay = builds.filter(
+    (build) => now.getTime() - Date.parse(build.createdAt) < DAY_MS,
+  ).length;
+  if (startedLastDay >= MAX_BUILDS_PER_DAY) {
+    return {
+      action: 'blocked',
+      reason: [
+        difference,
+        `But ${startedLastDay} phone builds were already started in the last 24 hours (limit ${MAX_BUILDS_PER_DAY}), so no build was started and no issue opened.`,
+        'Likely cause: the runtime version computed in CI never equals the one EAS records for a build, or the builds keep failing.',
+        'See docs/deploy.md, "Build brake".',
+      ].join(' '),
+      supersedes: [],
+    };
+  }
   return {
     action: 'build',
-    reason: `The newest phone build (${compared.id}) has runtime version ${newestBuildRuntimeVersion}; this commit has ${runtimeVersion}.`,
+    reason: difference,
     supersedes: openIssues.filter(isInstallIssue).map((issue) => issue.number),
   };
 };
@@ -106,6 +136,7 @@ export const run = ({
   runtimeVersion,
   sha,
   dryRun = false,
+  now,
   listPhoneBuilds,
   listOpenIssues,
   startPhoneBuild,
@@ -116,8 +147,9 @@ export const run = ({
     runtimeVersion,
     builds: listPhoneBuilds(),
     openIssues: listOpenIssues(),
+    now,
   });
-  if (decision.action === 'none' || dryRun) return decision;
+  if (decision.action !== 'build' || dryRun) return decision;
 
   const url = buildUrl(startPhoneBuild());
   const issue = openIssue(installIssue({ runtimeVersion, sha, url }));
@@ -175,9 +207,15 @@ const effects = {
     ]),
 };
 
+const headline = (action, dryRun) => {
+  if (action === 'none') return 'not needed';
+  if (action === 'blocked') return 'needed but not started (build brake)';
+  return dryRun ? 'needed (dry run, nothing started)' : 'started';
+};
+
 const report = (result, dryRun) =>
   [
-    `**Phone build** ${result.action === 'none' ? 'not needed' : dryRun ? 'needed (dry run, nothing started)' : 'started'}. ${result.reason}`,
+    `**Phone build** ${headline(result.action, dryRun)}. ${result.reason}`,
     ...(result.url
       ? [`Build: ${result.url}`, `Install issue: #${result.issue}`]
       : []),
@@ -196,6 +234,7 @@ const main = () => {
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
   }
+  if (result.action === 'blocked') process.exitCode = 1;
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildUrl, decide, installIssue, run } from './phone-build.mjs';
+import {
+  MAX_BUILDS_PER_DAY,
+  buildUrl,
+  decide as decideAt,
+  installIssue,
+  run,
+} from './phone-build.mjs';
+
+const NOW = new Date('2026-11-29T12:00:00.000Z');
+const decide = (input) => decideAt({ now: NOW, ...input });
 
 const build = (runtimeVersion, createdAt, status = 'FINISHED') => ({
   id: `build-${createdAt}`,
@@ -160,6 +169,89 @@ describe('decide', () => {
     );
   });
 
+  describe('build brake', () => {
+    const installed = build('aaa', '2026-11-10T10:00:00.000Z');
+    const openIssues = [{ number: 7, title: 'Install new phone build (old)' }];
+
+    it('allows two phone builds in 24 hours', () => {
+      assert.equal(MAX_BUILDS_PER_DAY, 2);
+    });
+
+    it('starts nothing more once two phone builds were started in the last 24 hours', () => {
+      const decision = decide({
+        runtimeVersion: 'ddd',
+        builds: [
+          installed,
+          build('bbb', '2026-11-28T12:00:01.000Z'),
+          build('ccc', '2026-11-29T11:00:00.000Z'),
+        ],
+        openIssues,
+      });
+
+      assert.equal(decision.action, 'blocked');
+      assert.deepEqual(decision.supersedes, []);
+    });
+
+    it('counts failed and canceled builds too: they were started', () => {
+      const decision = decide({
+        runtimeVersion: 'ddd',
+        builds: [
+          installed,
+          build('ddd', '2026-11-29T09:00:00.000Z', 'ERRORED'),
+          build('ddd', '2026-11-29T11:00:00.000Z', 'CANCELED'),
+        ],
+        openIssues,
+      });
+
+      assert.equal(decision.action, 'blocked');
+    });
+
+    it('names the likely cause and the runbook section', () => {
+      const { reason } = decide({
+        runtimeVersion: 'ddd',
+        builds: [
+          installed,
+          build('bbb', '2026-11-29T09:00:00.000Z'),
+          build('ccc', '2026-11-29T11:00:00.000Z'),
+        ],
+        openIssues,
+      });
+
+      assert.match(reason, /2 phone builds .*24 hours/);
+      assert.match(reason, /runtime version/);
+      assert.match(reason, /docs\/deploy\.md.*Build brake/);
+    });
+
+    it('still starts a build after one build in the last 24 hours', () => {
+      const decision = decide({
+        runtimeVersion: 'ddd',
+        builds: [
+          installed,
+          build('bbb', '2026-11-28T12:00:00.000Z'),
+          build('ccc', '2026-11-29T11:00:00.000Z'),
+        ],
+        openIssues,
+      });
+
+      assert.equal(decision.action, 'build');
+      assert.deepEqual(decision.supersedes, [7]);
+    });
+
+    it('does not block a run that needs no build', () => {
+      const decision = decide({
+        runtimeVersion: 'ccc',
+        builds: [
+          installed,
+          build('bbb', '2026-11-29T09:00:00.000Z'),
+          build('ccc', '2026-11-29T11:00:00.000Z'),
+        ],
+        openIssues,
+      });
+
+      assert.equal(decision.action, 'none');
+    });
+  });
+
   it('refuses to decide without a runtime version for this commit', () => {
     const builds = [build('aaa', '2026-11-29T10:00:00.000Z')];
 
@@ -239,6 +331,7 @@ describe('run', () => {
     return {
       calls,
       effects: {
+        now: NOW,
         listPhoneBuilds: () => builds,
         listOpenIssues: () => openIssues,
         startPhoneBuild: step('startPhoneBuild', startedBuild),
@@ -310,6 +403,22 @@ describe('run', () => {
 
     assert.throws(() => run({ runtimeVersion: 'bbb', sha: 'abc', ...effects }));
     assert.equal(calls.filter(([name]) => name === 'closeIssue').length, 0);
+  });
+
+  it('starts nothing, opens nothing and closes nothing when the brake is on', () => {
+    const { calls, effects } = world({
+      builds: [
+        ...finished,
+        build('bbb', '2026-11-29T09:00:00.000Z', 'ERRORED'),
+        build('ccc', '2026-11-29T11:00:00.000Z'),
+      ],
+      openIssues: pending,
+    });
+
+    const result = run({ runtimeVersion: 'ddd', sha: 'abc', ...effects });
+
+    assert.equal(result.action, 'blocked');
+    assert.deepEqual(calls, []);
   });
 
   it('only reports on a dry run', () => {
