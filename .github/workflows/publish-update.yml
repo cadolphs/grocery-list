@@ -12,6 +12,11 @@ name: Publish Update
 # commit that is already out, and a pull request from a branch named `main`
 # must never reach the phone.
 #
+# Runs execute in the order CI finishes, and an old run can be re-run. So the
+# publish job first asks scripts/stale-publish.mjs whether channel `main`
+# already has a newer commit; if so it publishes nothing, stays green and
+# says so in the summary, and the second job is skipped.
+#
 # A second job then checks whether the phone can receive that update
 # (issue #122): scripts/phone-build.mjs compares the update's runtime version
 # with the newest `phone` build. If they differ, the native layer changed: it
@@ -51,12 +56,16 @@ jobs:
     env:
       SHA: ${{ github.event.workflow_run.head_sha }}
     outputs:
+      published: ${{ steps.stale.outputs.publish }}
       runtime-version: ${{ steps.publish.outputs.runtime-version }}
 
     steps:
+      # Full history: the stale-publish check asks git whether the commit on
+      # the channel descends from this one.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -72,12 +81,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Sets `publish` to false only when the newest update on the channel
+      # was published from a strict descendant of this commit. Anything it
+      # cannot read or compare means publish.
+      - name: Skip if the channel already has a newer commit
+        id: stale
+        run: node scripts/stale-publish.mjs
+
       # EXPO_PUBLIC_GIT_SHA is inlined into the bundle; the app shows its
       # first 7 characters in the settings menu (src/domain/running-version.ts).
       # `--channel` with `--message`, not `--auto`: the checkout is a detached
       # HEAD, so there is no branch name to take.
       - name: Publish update to channel main
         id: publish
+        if: steps.stale.outputs.publish == 'true'
         env:
           EXPO_PUBLIC_GIT_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -89,6 +106,7 @@ jobs:
           echo "group=$(jq -r '.[0].group // empty' update.json)" >> "$GITHUB_OUTPUT"
 
       - name: Report
+        if: steps.stale.outputs.publish == 'true'
         env:
           RUNTIME_VERSION: ${{ steps.publish.outputs.runtime-version }}
           GROUP: ${{ steps.publish.outputs.group }}
@@ -100,10 +118,17 @@ jobs:
 
   # Red here means: the update is out, but nobody checked whether the phone
   # can receive it, or a needed build or issue is missing. Re-run the job;
-  # every step is safe to repeat (docs/deploy.md, "Install issue").
+  # every step is safe to repeat (docs/deploy.md, "Install issue"). Red with
+  # "build brake" in the summary means 2 phone builds were already started
+  # in 24 hours and no further one was; a re-run does not help
+  # (docs/deploy.md, "Build brake").
+  #
+  # Not run when the publish was skipped as stale: there is no update to
+  # check, and the run for the newer commit did the check.
   phone-build:
     name: Phone build on a native change
     needs: publish
+    if: needs.publish.outputs.published == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
