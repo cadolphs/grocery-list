@@ -1,0 +1,94 @@
+name: Publish Update
+
+# Every green CI run for a push to `main` publishes the app's JavaScript as an
+# over-the-air update on channel `main` (ADR-018, issue #121). The `phone`
+# build picks it up by itself; nothing is installed.
+#
+# Independent of deploy-web.yml and deploy-rules.yml: same trigger, own
+# concurrency group, no `needs` between them, so a failure here does not block
+# the web deploy and the reverse.
+#
+# Only `push` runs publish. The weekly scheduled CI run would republish a
+# commit that is already out, and a pull request from a branch named `main`
+# must never reach the phone.
+#
+# Needs the EXPO_TOKEN repo secret (expo.dev access token) and no other
+# secret: the Firebase config is in source.
+#
+# Renaming ci.yml's `name:` stops this workflow (docs/deploy.md).
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: publish-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  publish:
+    name: Publish over-the-air update
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Native-change detection (issue #122) goes here: compare this commit's
+      # runtime version with the newest `phone` build, start a build and open
+      # the install issue on a mismatch. The publish below runs either way.
+
+      # EXPO_PUBLIC_GIT_SHA is inlined into the bundle; the app shows its
+      # first 7 characters in the settings menu (src/domain/running-version.ts).
+      # `--channel` with `--message`, not `--auto`: the checkout is a detached
+      # HEAD, so there is no branch name to take.
+      - name: Publish update to channel main
+        id: publish
+        env:
+          EXPO_PUBLIC_GIT_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          eas update --channel main --platform android \
+            --message "$SHA" --environment production \
+            --non-interactive --json > update.json
+          cat update.json
+          echo "runtime-version=$(jq -r '.[0].runtimeVersion // empty' update.json)" >> "$GITHUB_OUTPUT"
+          echo "group=$(jq -r '.[0].group // empty' update.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Report
+        env:
+          RUNTIME_VERSION: ${{ steps.publish.outputs.runtime-version }}
+          GROUP: ${{ steps.publish.outputs.group }}
+        run: |
+          {
+            echo "**Over-the-air update** published for \`${SHA::7}\` on channel \`main\`."
+            echo "Runtime version: \`${RUNTIME_VERSION}\`, update group: \`${GROUP}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
