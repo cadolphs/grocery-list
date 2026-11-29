@@ -310,6 +310,10 @@ describe('installIssue', () => {
     assert.ok(issue.body.includes('bbbbbbbbbbbbbbbb'));
   });
 
+  it('is for the maintainer and carries a priority, like every agent-filed issue', () => {
+    assert.deepEqual(issue.labels, ['ready-for-human', 'P2']);
+  });
+
   it('points at the runbook', () => {
     assert.ok(issue.body.includes('docs/deploy.md'));
   });

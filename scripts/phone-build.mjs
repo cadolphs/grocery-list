@@ -31,7 +31,10 @@ export const MAX_BUILDS_PER_DAY = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ISSUE_TITLE = 'Install new phone build';
+// Install issues are found by this label and title. Every agent-filed issue
+// also carries a priority (docs/agents/triage-labels.md).
 export const ISSUE_LABEL = 'ready-for-human';
+const ISSUE_PRIORITY = 'P2';
 
 const newestFirst = (a, b) => b.createdAt.localeCompare(a.createdAt);
 
@@ -113,6 +116,7 @@ export const buildUrl = (build) =>
 
 export const installIssue = ({ runtimeVersion, sha, url }) => ({
   title: `${ISSUE_TITLE} (runtime ${runtimeVersion.slice(0, 7)})`,
+  labels: [ISSUE_LABEL, ISSUE_PRIORITY],
   body: [
     `Commit ${sha} changed the native layer, so the phone needs a new build before it receives over-the-air updates again. Until then it keeps running the code it has.`,
     '',
@@ -190,11 +194,11 @@ const effects = {
       ]),
     ),
   // `gh issue create` prints the new issue's URL.
-  openIssue: ({ title, body }) =>
+  openIssue: ({ title, body, labels }) =>
     Number(
       exec('gh', [
         ...['issue', 'create', '--title', title, '--body', body],
-        ...['--label', ISSUE_LABEL],
+        ...labels.flatMap((label) => ['--label', label]),
       ])
         .trim()
         .split('/')
