@@ -12,6 +12,13 @@ name: Publish Update
 # commit that is already out, and a pull request from a branch named `main`
 # must never reach the phone.
 #
+# A second job then checks whether the phone can receive that update
+# (issue #122): scripts/phone-build.mjs compares the update's runtime version
+# with the newest `phone` build. If they differ, the native layer changed: it
+# starts a `phone` build and opens an "Install new phone build" issue. It runs
+# after the publish and in its own job, so it can never stop the publish, and
+# only that job may write issues.
+#
 # Needs the EXPO_TOKEN repo secret (expo.dev access token) and no other
 # secret: the Firebase config is in source.
 #
@@ -43,6 +50,8 @@ jobs:
     timeout-minutes: 15
     env:
       SHA: ${{ github.event.workflow_run.head_sha }}
+    outputs:
+      runtime-version: ${{ steps.publish.outputs.runtime-version }}
 
     steps:
       - uses: actions/checkout@v4
@@ -62,10 +71,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      # Native-change detection (issue #122) goes here: compare this commit's
-      # runtime version with the newest `phone` build, start a build and open
-      # the install issue on a mismatch. The publish below runs either way.
 
       # EXPO_PUBLIC_GIT_SHA is inlined into the bundle; the app shows its
       # first 7 characters in the settings menu (src/domain/running-version.ts).
@@ -92,3 +97,44 @@ jobs:
             echo "**Over-the-air update** published for \`${SHA::7}\` on channel \`main\`."
             echo "Runtime version: \`${RUNTIME_VERSION}\`, update group: \`${GROUP}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Red here means: the update is out, but nobody checked whether the phone
+  # can receive it, or a needed build or issue is missing. Re-run the job;
+  # every step is safe to repeat (docs/deploy.md, "Install issue").
+  phone-build:
+    name: Phone build on a native change
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # `eas build` computes the build's runtime version from the installed
+      # packages, like `eas update` did in the publish job.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compare with the newest phone build
+        env:
+          RUNTIME_VERSION: ${{ needs.publish.outputs.runtime-version }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/phone-build.mjs
