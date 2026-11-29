@@ -51,7 +51,10 @@ File: `src/ui/AreaSettingsScreen.tsx`
 
 House-area management (add, rename, reorder, delete-and-move). Reach: Home →
 `settings-button` (the settings menu renders it inline). Test IDs:
-`area-settings-scroll`, `area-name-input`, `add-area-button`.
+`area-settings-scroll`, `area-name-input`, `add-area-button`. On iOS and
+Android the settings menu also shows the running version, `running-version`
+(short commit SHA, or `embedded` / `update` / `dev`; ADR-018); web has no
+version line.
 
 ## Section order settings
 

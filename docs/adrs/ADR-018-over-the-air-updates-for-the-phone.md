@@ -1,0 +1,62 @@
+# ADR-018: App code reaches the phone over the air
+
+Status: accepted Date: 2026-11-29
+
+## Decision
+
+New JavaScript reaches the maintainer's Android phone as an over-the-air update
+(EAS Update through `expo-updates`), on one channel, `main`.
+
+- **Build**: the phone runs the `phone` profile in `eas.json` (Android APK,
+  internal distribution, channel `main`). `preview` and `production` have no
+  channel and never receive `main` updates.
+- **Runtime version**: the `fingerprint` policy in `app.json`. An update only
+  reaches a build with the same fingerprint, so a change to the native layer
+  needs a new `phone` build. `fingerprint.config.js` keeps npm scripts and
+  `.gitignore` out of the fingerprint; everything else follows the library's
+  default preset.
+- **When an update applies**: the library checks at launch, downloads in the
+  background and runs the newest downloaded update on the next cold start.
+  Launch never waits for the network.
+- **Code shape**: the mechanism sits behind the `AppUpdater` port
+  (`src/ports/app-updater.ts`): check and fetch, reload, running version. The
+  `expo-updates` adapter serves iOS and Android. The null adapter serves web
+  and tests; Jest makes any import of `expo-updates` throw.
+- **Errors**: `useAppUpdater` swallows every updater error. An update failure
+  is never shown and never stops the app.
+- **Running version**: the bundle is stamped with its commit through the
+  `EXPO_PUBLIC_GIT_SHA` environment variable when it is made. The settings
+  menu shows the short SHA. A bundle without the stamp shows `embedded` (the
+  bundle inside the build), `update` or `dev`.
+
+Agents do not run `eas build`, `eas update` or `eas submit`
+(ADR-011-no-agent-prod-data-access).
+
+## Why
+
+Nearly every change is JavaScript only: Firebase is the JS SDK and native
+dependencies are few. Over the air is the only path with zero taps on the
+phone; an APK install per merge was the friction that kept the phone behind
+the web app. A Play Store internal track was rejected: an account, signing
+setup and a processing delay for a few installs a year.
+
+The fingerprint policy means nobody has to remember a version bump, and a
+bundle never lands on a build with a different native layer. A dedicated
+`phone` profile keeps PR preview builds on the code of their PR.
+
+The SHA is not put in the app config's `extra`: the fingerprint hashes the app
+config, so a per-commit value there would give every commit a new runtime
+version and no update would ever match the installed build.
+
+Web gets the null adapter by platform file, not by asking the library: on web
+`expo-updates` reports itself enabled and its reload reloads the page. The web
+app is deployed by Firebase Hosting (`docs/deploy.md`).
+
+A blocking fetch at launch was rejected: a store with weak signal is the worst
+place for one.
+
+## Revisit if
+
+A second user or a second phone needs the app (then a store track or staged
+rollout), iOS is wanted, native changes become frequent enough that sideloading
+an APK is a routine chore, or usage exceeds the EAS free tier.
