@@ -20,7 +20,8 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const LIVE = ['NEW', 'IN_QUEUE', 'IN_PROGRESS', 'FINISHED'];
+const IN_FLIGHT = ['NEW', 'IN_QUEUE', 'IN_PROGRESS'];
+const IN_FLIGHT_OR_FINISHED = [...IN_FLIGHT, 'FINISHED'];
 
 export const ISSUE_TITLE = 'Install new phone build';
 export const ISSUE_LABEL = 'ready-for-human';
@@ -46,23 +47,33 @@ export const decide = ({ runtimeVersion, builds, openIssues }) => {
 
   // Queued and running builds count, so the next merge does not start a
   // second build. Failed and canceled ones do not, so they are retried.
-  const [newest] = builds
-    .filter((build) => LIVE.includes(build.status))
+  const candidates = builds
+    .filter((build) => IN_FLIGHT_OR_FINISHED.includes(build.status))
     .sort(newestFirst);
-  const built = newest.runtime?.version;
-  if (!built) {
-    throw new Error(
-      `Phone build ${newest.id} records no runtime version; cannot compare.`,
+
+  // EAS may record the runtime version only once the build is under way.
+  const [newest] = candidates;
+  if (IN_FLIGHT.includes(newest.status) && !newest.runtime?.version) {
+    return none(
+      `A phone build (${newest.id}) is already on its way; it has no runtime version yet.`,
     );
   }
-  if (built === runtimeVersion) {
+
+  const compared = candidates.find((build) => build.runtime?.version);
+  if (!compared) {
+    throw new Error(
+      'No phone build records a runtime version; cannot compare.',
+    );
+  }
+  const newestBuildRuntimeVersion = compared.runtime.version;
+  if (newestBuildRuntimeVersion === runtimeVersion) {
     return none(
-      `The newest phone build (${newest.id}) has the same runtime version, ${built}.`,
+      `The newest phone build (${compared.id}) has the same runtime version, ${newestBuildRuntimeVersion}.`,
     );
   }
   return {
     action: 'build',
-    reason: `The newest phone build (${newest.id}) has runtime version ${built}; this commit has ${runtimeVersion}.`,
+    reason: `The newest phone build (${compared.id}) has runtime version ${newestBuildRuntimeVersion}; this commit has ${runtimeVersion}.`,
     supersedes: openIssues.filter(isInstallIssue).map((issue) => issue.number),
   };
 };

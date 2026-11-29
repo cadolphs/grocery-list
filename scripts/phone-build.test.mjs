@@ -115,7 +115,7 @@ describe('decide', () => {
     );
   });
 
-  it('refuses to decide when the newest build records no runtime version', () => {
+  it('refuses to decide when no phone build records a runtime version', () => {
     // Guessing "different" here would start a build on every merge.
     const builds = [
       { id: 'b', status: 'FINISHED', createdAt: '2026-11-29T10:00:00.000Z' },
@@ -124,6 +124,39 @@ describe('decide', () => {
     assert.throws(
       () => decide({ runtimeVersion: 'bbb', builds, openIssues: [] }),
       /runtime version/,
+    );
+  });
+
+  it('starts nothing while the newest phone build is on its way and has no runtime version yet', () => {
+    for (const status of ['NEW', 'IN_QUEUE', 'IN_PROGRESS']) {
+      const decision = decide({
+        runtimeVersion: 'bbb',
+        builds: [
+          build('aaa', '2026-11-20T10:00:00.000Z'),
+          { id: 'b', status, createdAt: '2026-11-29T10:00:00.000Z' },
+        ],
+        openIssues: [{ number: 7, title: 'Install new phone build (old)' }],
+      });
+
+      assert.equal(decision.action, 'none', status);
+      assert.match(decision.reason, /already on its way/);
+      assert.deepEqual(decision.supersedes, []);
+    }
+  });
+
+  it('compares with the newest build that records a runtime version when a finished one records none', () => {
+    const builds = [
+      build('aaa', '2026-11-20T10:00:00.000Z'),
+      { id: 'b', status: 'FINISHED', createdAt: '2026-11-29T10:00:00.000Z' },
+    ];
+
+    assert.equal(
+      decide({ runtimeVersion: 'aaa', builds, openIssues: [] }).action,
+      'none',
+    );
+    assert.equal(
+      decide({ runtimeVersion: 'bbb', builds, openIssues: [] }).action,
+      'build',
     );
   });
 
