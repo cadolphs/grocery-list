@@ -53,6 +53,10 @@ services from `ServiceProvider`. No classes (ADR-009).
 - **Running version** (`running-version.ts`: `runningVersionLabel`): the
   short commit SHA a bundle is stamped with, or the given marker when it has
   none. adrs: [adrs/ADR-018-over-the-air-updates-for-the-phone.md]
+- **Reload rule** (`reload-rule.ts`: `shouldReloadOnResume`,
+  `RELOAD_AFTER_BACKGROUND_MS`): a resume reloads into a downloaded update
+  only when one is ready and the app was in the background for more than 30
+  minutes. adrs: [adrs/ADR-018-over-the-air-updates-for-the-phone.md]
 
 ## Ports (`src/ports/`)
 
@@ -105,9 +109,13 @@ services from `ServiceProvider`. No classes (ADR-009).
 
 - **App initialization** (`hooks/useAppInitialization.ts`): builds services
   for the signed-in user. adrs: [adrs/ADR-008-signout-listener-lifecycle.md]
-- **App updater hook** (`hooks/useAppUpdater.ts`): checks for an update once
-  on launch without blocking rendering, swallows updater errors, returns
-  `runningVersion`. Called in `App.tsx` before the auth branches. adrs:
+- **App updater hook** (`hooks/useAppUpdater.ts`): checks for an update on
+  launch and on each return to the foreground without blocking rendering,
+  reloads on resume when the reload rule allows it (decided at the moment of
+  resume, never while the app is in use), swallows updater errors, returns
+  `runningVersion`. Its second parameter, an `AppLifecycle` (clock and
+  foreground/background transitions), defaults to React Native's `AppState`;
+  tests pass a fake. Called in `App.tsx` before the auth branches. adrs:
   [adrs/ADR-018-over-the-air-updates-for-the-phone.md]
 - **State hooks** (`useTrip`, `useAreas`, `useSectionOrder`, `useAuth`,
   `useViewMode`, `useIsWeb`). adrs: []
