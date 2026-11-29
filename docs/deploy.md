@@ -1,6 +1,7 @@
-# Deploy runbook — grocery-list web
+# Deploy runbook — grocery-list
 
-Operational runbook for the public web build. Scope: single-user, solo-dev
+Operational runbook for the public web build and for the over-the-air updates
+that reach the maintainer's Android phone. Scope: single-user, solo-dev
 project. The goal is that a cold operator (future-me after six months) can
 deploy, verify, and roll back without reading source code.
 
@@ -8,8 +9,8 @@ deploy, verify, and roll back without reading source code.
 
 - https://grocery-list-cad.web.app
 
-That is the only public endpoint for the web build. Android continues to ship
-via EAS and is out of scope for this runbook.
+That is the only public endpoint for the web build. The Android phone gets its
+code over the air: see [Phone: over-the-air updates](#phone-over-the-air-updates).
 
 ## Deploy trigger (happy path)
 
@@ -100,6 +101,95 @@ Quarterly, from a clean `main`:
    (or when the `deploy-web.yml` run shows success).
 4. Target p95: under 5 minutes (see `devops/kpi-instrumentation.md`).
 
+## Phone: over-the-air updates
+
+The maintainer's Android phone runs the `phone` build (`eas.json`, channel
+`main`). Its JavaScript is replaced over the air; nothing is installed
+(ADR-018-over-the-air-updates-for-the-phone).
+
+### Publish trigger
+
+Publishing is automatic. A green run of `ci.yml` for a **push to main** chains
+[`.github/workflows/publish-update.yml`](../.github/workflows/publish-update.yml)
+via `workflow_run`. It checks out the commit CI ran on and publishes it with
+`eas update` to channel `main`, stamped with that commit's SHA.
+
+```
+git push origin main
+      ->  ci.yml               (npm run verify)
+      ->  publish-update.yml   (npm ci, eas update --channel main)
+      ->  phone: downloads at the next launch, runs it at the launch after
+```
+
+- No label, approval or command. Nothing else publishes an update, and nobody
+  runs `eas update` by hand (ADR-011-no-agent-prod-data-access).
+- It is separate from `deploy-web.yml`: neither waits for the other, and a
+  failure in one does not stop the other.
+- A red CI run publishes nothing. The weekly scheduled CI run publishes
+  nothing either: its commit is already out.
+- The phone checks at launch, downloads in the background and runs the new
+  code on the next cold start. So after a merge: open the app, close it, open
+  it again. Launch never waits for the network.
+- An update only reaches a build with the same runtime version (a fingerprint
+  of the native layer). A merge that changes the native layer publishes an
+  update the installed build ignores until a new `phone` build is installed.
+  The run summary of `publish-update.yml` shows the runtime version it
+  published for.
+
+### Health check: what is running
+
+On the phone: Home -> settings menu. It shows a line `Version <sha>`: the
+first 7 characters of the commit the running code was made from. Compare with
+`main`:
+
+```bash
+git fetch origin && git rev-parse --short=7 origin/main
+gh run list --workflow=publish-update.yml --limit 10
+```
+
+- Same SHA: the phone runs `main`.
+- Older SHA: the update is not applied yet. Close and reopen the app, up to
+  twice. Still old: check that the publish run for that commit is green, then
+  compare the runtime version in its summary with the installed build
+  (`eas build:list --platform android --build-profile phone`).
+- `Version embedded`: the code inside the installed build is running; no
+  update has been applied since the install.
+
+### Rollback
+
+Two layers, no staged rollout and no second channel.
+
+1. **Built in.** An update that crashes while it starts, before the first
+   screen appears, is marked failed on the phone and the last working code
+   runs instead. Nothing to do.
+2. **`git revert` on `main`.** Revert the bad commit through a PR like any
+   other change. Green CI republishes the reverted code the same way, and the
+   phone picks it up as a normal update (open, close, open).
+
+Limits of the built-in layer:
+
+- **Render errors are not covered.** The app wraps its screens in an error
+  boundary (`src/ui/ErrorBoundary.tsx`). An update that throws while rendering
+  shows the fallback screen instead of crashing, so the library sees a
+  successful launch and does not roll back. Recover with `git revert`: the
+  check for a newer update runs at launch before any screen renders, so the
+  phone still downloads the fix.
+- An update that already started and then breaks is only fixed forward, by
+  the next update.
+- Rolling back code does not undo data the bad code wrote.
+
+If CI is down and the phone is unusable, the **maintainer** can roll the
+channel back from a laptop with `eas update:rollback`. Agents never do
+(ADR-011-no-agent-prod-data-access).
+
+### Secret: `EXPO_TOKEN`
+
+`publish-update.yml` and `eas-preview.yml` authenticate to Expo with the
+repository secret **`EXPO_TOKEN`** (an expo.dev access token). The update
+bundle needs no other secret. A publish run that fails at the Expo setup or
+`eas update` step with an authentication error means the token expired or was
+revoked: create a new one on expo.dev and update the secret.
+
 ## Secrets — `FIREBASE_SERVICE_ACCOUNT`
 
 The deploy workflow authenticates to Firebase using a service-account JSON key
@@ -134,11 +224,16 @@ new account's JSON, and finally disable the old account.
 
 ## Known operational risks
 
-- **CI workflow rename.** `deploy-web.yml` triggers off `workflow_run` with
-  `workflows: ["CI"]` (the `name:` of `ci.yml`). If someone renames
-  `ci.yml`'s `name:` field, deploys will silently stop firing. If you rename
-  the CI workflow, also update `deploy-web.yml`'s `workflow_run.workflows`
-  list in the same commit.
+- **CI workflow rename.** `deploy-web.yml`, `deploy-rules.yml` and
+  `publish-update.yml` trigger off `workflow_run` with `workflows: ["CI"]`
+  (the `name:` of `ci.yml`). If someone renames `ci.yml`'s `name:` field,
+  deploys and update publishing will silently stop firing. If you rename the
+  CI workflow, also update each workflow's `workflow_run.workflows` list in
+  the same commit.
+- **Phone on an old runtime.** After a merge that changes the native layer,
+  updates are published for a runtime version the installed build does not
+  have, and the phone stays on its current code without any error. Detecting
+  this and opening an install issue is issue #122.
 - **Firebase free-tier quota.** The site is hosted on Firebase Hosting's
   Spark (free) plan. Hitting the egress quota returns 429 and there is no
   paging; configure a Firebase console email alert as a one-time setup.

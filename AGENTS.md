@@ -3,7 +3,8 @@
 Grocery list app (Expo SDK 58, React Native + web, TypeScript strict) for one
 household: staples library, trip sweep at home, store view by section, synced
 through Firestore. Web deploys to https://grocery-list-cad.web.app from CI on
-`main`. Functional, ports-and-adapters code — no classes.
+`main`; the Android phone gets the same commit as an over-the-air update.
+Functional, ports-and-adapters code — no classes.
 
 `npm run verify` is the single local gate (install check, typecheck, lint, prettier check,
 domain sibling-test check, feature-map check, dead-code check, script tests,
@@ -33,7 +34,7 @@ This file is a map. Open the page that owns the task:
 - UI and visual design work: [userinterface-wiki skill](.claude/skills/userinterface-wiki/SKILL.md), 48 pruned rules on UX laws, typography and visual design (upstream: raphaelsalaja/userinterface-wiki, MIT)
 - Designing an MCP server or AI integration (board item "Connect the list to an AI"): [mcp-design skill](.claude/skills/mcp-design/SKILL.md), 17 rules distilled from Luca Rossi's Refactoring essay on MCP servers
 - Filing friction: [friction-log skill](.claude/skills/friction-log/SKILL.md). Every PR ends with a friction issue or the `friction-skipped` label, in every environment
-- Deploy, health check, rollback: [docs/deploy.md](docs/deploy.md)
+- Deploy (web and over-the-air updates to the phone), health check, rollback: [docs/deploy.md](docs/deploy.md)
 - Issue tracker, triage labels, domain-doc, and PR-body/review rules the mattpocock engineering skills (`/triage`, `/to-tickets`, `/to-spec`, `/domain-modeling`, `/pr`, `/code-review`) read; where they differ from a skill's defaults, the repo wins: [docs/agents/](docs/agents/), summarised under **Agent skills** in [CLAUDE.md](CLAUDE.md)
 - Feature and product work: ideas, open questions, decisions, and specs live as draft items on the [planning board](https://github.com/users/cadolphs/projects/4), not in issues; see [docs/planning-board.md](docs/planning-board.md) and the [planning-board skill](.claude/skills/planning-board/SKILL.md) (`npm run board`). No fixed workflow ([ADR-012](docs/adrs/ADR-012-no-mandated-feature-workflow.md)); `docs/feature/` and `docs/evolution/` are history
 
