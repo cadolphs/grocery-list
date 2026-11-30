@@ -66,9 +66,9 @@ type WatermarkAdapter = {
 //   silence        — what read() returns after an honoured absent snapshot
 //   seedV1Mirror   — the raw pre-upgrade v1 JSON for a value (case c)
 //   assertsOnChange — whether this document's handler fires onChange
-//   toStored       — the value as the adapter writes it, when that differs
-//                    from the domain value (trip items carry the legacy
-//                    checked pair in the expand phase of #112)
+//   toStored       — the value as the adapter writes it, when that could
+//                    differ from the domain value (trip items go through
+//                    toStoredTrip, the one write rule)
 type WatermarkRow<A extends WatermarkAdapter, T> = {
   readonly document: string;
   readonly mirrorDocName: string;

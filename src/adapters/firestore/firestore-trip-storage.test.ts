@@ -131,8 +131,8 @@ describe('firestore trip storage implements TripStorage port', () => {
     expect(storage.loadTrip()).toEqual(trip);
   });
 
-  // #112 expand phase: an older build reads only checked / checkedAt.
-  test('saveTrip writes the legacy checked pair equal to inCart', async () => {
+  // #112 contract phase: every build reads inCart / inCartAt.
+  test('saveTrip writes inCart without the legacy checked pair', async () => {
     const storage = await createFreshStorage();
     const at = '2026-11-26T10:00:00.000Z';
 
@@ -146,9 +146,9 @@ describe('firestore trip storage implements TripStorage port', () => {
     expect(written.trip.items[0]).toMatchObject({
       inCart: true,
       inCartAt: at,
-      checked: true,
-      checkedAt: at,
     });
+    expect(written.trip.items[0]).not.toHaveProperty('checked');
+    expect(written.trip.items[0]).not.toHaveProperty('checkedAt');
   });
 
   test('saveTrip persists to Firestore in background', async () => {

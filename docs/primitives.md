@@ -43,9 +43,9 @@ services from `ServiceProvider`. No classes (ADR-009).
   `readStoredCarryover`, `toStoredTrip`, `toStoredCarryover`): the one read
   and write rule both trip adapters use. A legacy item with only `needed`
   reads as Needed / Not needed, a legacy completed-areas set is dropped, and
-  writes carry only `decision`. In cart (#112, expand phase): writes carry the
-  legacy `checked` / `checkedAt` pair equal to `inCart` / `inCartAt`, and a
-  stored `checked` pair wins on read, since only an older build changes it
+  writes carry only `decision`. In cart (#112): writes carry only `inCart` /
+  `inCartAt`; a stored legacy `checked` / `checkedAt` pair is read, never
+  written, and wins on read, since only a build older than #118 changes it
   alone. adrs: [adrs/ADR-013-tri-state-sweep-decision.md]
 - **Item grouping** (`item-grouping.ts`: `groupByArea`, `groupBySection`,
   `partitionSectionByAisle`): pure view grouping. adrs:

@@ -124,8 +124,8 @@ describe('readStoredTrip: retired item sources', () => {
   );
 });
 
-// #112 expand phase: storage said checked / checkedAt, the domain says
-// inCart / inCartAt. Writes carry both pairs, equal; a stored checked pair
+// #112: storage said checked / checkedAt, the domain says inCart / inCartAt.
+// Writes carry only inCart / inCartAt (contract phase); a stored checked pair
 // always wins on read, because only an older build changes it alone.
 type CartKeys = Pick<
   StoredTripItem,
@@ -232,7 +232,7 @@ describe('readStoredTrip: in cart', () => {
   });
 });
 
-describe('toStoredTrip: expand phase writes both pairs', () => {
+describe('toStoredTrip: contract phase writes only inCart', () => {
   const domainItem = (inCart: boolean, inCartAt: string | null): TripItem => ({
     id: 'item-1',
     name: 'Milk',
@@ -256,15 +256,18 @@ describe('toStoredTrip: expand phase writes both pairs', () => {
   test.each<[boolean, string | null]>([
     [true, AT],
     [false, null],
-  ])('an item with inCart %s carries checked equal to it', (inCart, at) => {
-    expect(toStoredTripItem(domainItem(inCart, at))).toEqual({
-      ...domainItem(inCart, at),
-      checked: inCart,
-      checkedAt: at,
-    });
-  });
+  ])(
+    'an item with inCart %s is written without the checked pair',
+    (inCart, at) => {
+      const stored = toStoredTripItem(domainItem(inCart, at));
 
-  test('a trip and a carryover list write every item with both pairs', () => {
+      expect(stored).toEqual(domainItem(inCart, at));
+      expect(stored).not.toHaveProperty('checked');
+      expect(stored).not.toHaveProperty('checkedAt');
+    },
+  );
+
+  test('a trip and a carryover list write every item the same way', () => {
     const items = [domainItem(true, AT), domainItem(false, null)];
 
     expect(toStoredTrip(trip(items))).toEqual({
@@ -282,13 +285,5 @@ describe('toStoredTrip: expand phase writes both pairs', () => {
     expect(JSON.stringify(readStoredTrip(toStoredTrip(written)))).toBe(
       JSON.stringify(written),
     );
-  });
-
-  // What an older build sees: it reads checked only.
-  test('an older build reading the write sees what is in the cart', () => {
-    const stored = toStoredTripItem(domainItem(true, AT));
-
-    expect(stored.checked).toBe(true);
-    expect(stored.checkedAt).toBe(AT);
   });
 });

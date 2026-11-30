@@ -5,10 +5,10 @@
 // flag, reads the same everywhere. New writes carry only the decision; the
 // needed flag is read, never written.
 //
-// In cart (#112, expand phase): the domain says inCart / inCartAt, storage
-// said checked / checkedAt. Writes carry both pairs, equal, so a build that
-// only knows checked still reads what is in the cart. The contract phase stops
-// writing checked / checkedAt; the read rule stays for documents saved before.
+// In cart (#112, contract phase): the domain says inCart / inCartAt, storage
+// said checked / checkedAt. Writes carry only inCart / inCartAt. A stored
+// checked pair is still read, for documents saved before or rewritten by a
+// build from the expand phase, which wrote both pairs.
 
 import { ItemSource, SweepDecision, Trip, TripItem } from './types';
 
@@ -17,8 +17,7 @@ import { ItemSource, SweepDecision, Trip, TripItem } from './types';
 // from the expand phase of #90, both.
 // 'whiteboard' is a retired item source (#113): read, never written.
 // Saved before #112, an item has only checked / checkedAt; written by a build
-// from the expand phase, both pairs; after the contract phase, only inCart /
-// inCartAt.
+// from the expand phase, both pairs; written now, only inCart / inCartAt.
 export type StoredTripItem = Omit<
   TripItem,
   'decision' | 'source' | 'inCart' | 'inCartAt'
@@ -66,10 +65,11 @@ const readDecision = (
 const readSource = (source: StoredTripItem['source']): ItemSource =>
   source === 'whiteboard' ? 'quick-add' : source;
 
-// A build from the expand phase writes checked equal to inCart, so the two
-// differ only when an older build put the item in the cart or took it out by
-// flipping checked alone. checked is then the fresher fact, so whenever it is
-// stored it wins, with its timestamp. Without it, inCart is read as is.
+// A build from the expand phase wrote checked equal to inCart, so the two
+// differ only when a build older than that put the item in the cart or took
+// it out by flipping checked alone. checked is then the fresher fact, so
+// whenever it is stored it wins, with its timestamp. Without it, inCart is
+// read as is.
 type CartState = Pick<TripItem, 'inCart' | 'inCartAt'>;
 
 const readCartState = ({
@@ -107,13 +107,11 @@ export const readStoredTrip = ({
   items: readStoredCarryover(trip.items),
 });
 
-// Expand phase of #112: every write carries the legacy checked pair beside
-// inCart, equal to it, until every build reads inCart.
-export const toStoredTripItem = (item: TripItem): StoredTripItem => ({
-  ...item,
-  checked: item.inCart,
-  checkedAt: item.inCartAt,
-});
+// The one place a trip item takes its stored shape; every trip and carryover
+// write goes through it. It returns the item as it is on purpose: today the
+// stored shape is the domain shape, and the legacy needed flag and checked
+// pair are read, never written. Change the stored shape here, nowhere else.
+export const toStoredTripItem = (item: TripItem): StoredTripItem => item;
 
 export const toStoredCarryover = (
   items: readonly TripItem[],
