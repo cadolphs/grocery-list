@@ -107,8 +107,10 @@ export const readStoredTrip = ({
   items: readStoredCarryover(trip.items),
 });
 
-// The one place a trip item takes its stored shape. Today that is the domain
-// shape: the legacy needed flag and checked pair are read, never written.
+// The one place a trip item takes its stored shape; every trip and carryover
+// write goes through it. It returns the item as it is on purpose: today the
+// stored shape is the domain shape, and the legacy needed flag and checked
+// pair are read, never written. Change the stored shape here, nowhere else.
 export const toStoredTripItem = (item: TripItem): StoredTripItem => item;
 
 export const toStoredCarryover = (
