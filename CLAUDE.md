@@ -66,7 +66,7 @@ This project follows the **functional programming** paradigm. Factory functions,
 - **Tool**: Stryker (`@stryker-mutator/core` + `@stryker-mutator/jest-runner`)
 - **Kill rate threshold**: >= 80%
 - **Scope**: Domain logic and port interfaces only. UI components and adapters excluded (low mutation testing value).
-- **Trigger**: Run locally before opening a PR that changes `src/domain/**` or `src/ports/**`, and put the kill rate under **Testing**. Not in CI and not in `npm run verify`: a full run is too slow for either
+- **Trigger**: Run locally before opening a PR that changes `src/domain/**` or `src/ports/**`, and put the kill rate under **Evidence**. Not in CI and not in `npm run verify`: a full run is too slow for either
 - **Duration target**: 5-15 minutes per delivery
 - **Config file**: `stryker.config.mjs`; runner `scripts/mutation.mjs`
 
@@ -86,4 +86,4 @@ Single-context: `GLOSSARY.md` at the root (created lazily) and ADRs in `docs/adr
 
 ### PR bodies and review
 
-PR bodies always use `.github/pull_request_template.md` (CI checks it); the `pr` skill's diagrams go under **System recap** and its before/after evidence under **Testing**. The pre-merge review is the `pr-review` subagent; the `code-review` skill is optional on top. See `docs/agents/pr-and-review.md`.
+PR bodies are written with the `pr` skill, in the shape of `.github/pull_request_template.md` (CI checks it): the skill's Summary / Evidence / Merge Danger, plus the repo's `Risk:`, `Touches:`, `Cleanup:` and `Friction:` lines. The pre-merge review is the `pr-review` subagent; the `code-review` skill is optional on top. See `docs/agents/pr-and-review.md`.
