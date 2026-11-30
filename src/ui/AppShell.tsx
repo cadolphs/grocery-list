@@ -22,6 +22,9 @@ export type AppShellProps = {
   // acceptance harness always pass this prop (see App.tsx and the
   // logout-button acceptance test). When absent, SignOutButton is not rendered.
   readonly signOut?: () => Promise<void>;
+  // Label of the running code (ADR-018), shown in the settings menu. Absent on
+  // web and in tests that do not care; then no version line is rendered.
+  readonly runningVersion?: string;
 };
 
 const visibilityStyle = (
@@ -31,7 +34,10 @@ const visibilityStyle = (
   display: isActive ? 'flex' : 'none',
 });
 
-export const AppShell = ({ signOut }: AppShellProps): React.JSX.Element => {
+export const AppShell = ({
+  signOut,
+  runningVersion,
+}: AppShellProps): React.JSX.Element => {
   const { viewMode, toggleViewMode } = useViewMode();
 
   const handleToggle = (mode: ViewMode): void => {
@@ -48,7 +54,7 @@ export const AppShell = ({ signOut }: AppShellProps): React.JSX.Element => {
         testID="home-view-container"
         style={visibilityStyle(viewMode === 'home')}
       >
-        <HomeView />
+        <HomeView runningVersion={runningVersion} />
       </View>
       <View
         testID="store-view-container"

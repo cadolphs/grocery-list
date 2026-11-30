@@ -6,8 +6,9 @@ Status: accepted Date: 2026-11-02
 
 Agents do not read, write, or delete data in the production Firebase project
 (`grocery-list-cad`) through the console, the Admin SDK, the Firebase CLI, or
-scripts, and never run `firebase deploy`, `firebase hosting:rollback`, or EAS
-submit locally. Deploys happen only through CI on `main`.
+scripts, and never run `firebase deploy`, `firebase hosting:rollback`,
+`eas update` (any subcommand), `eas build` or `eas submit` locally. Deploys,
+including over-the-air updates to the phone, happen only through CI on `main`.
 
 The one exception: the control CLI may sign in **only** the dedicated test
 account whose credentials the maintainer provides as `CONTROL_EMAIL` /

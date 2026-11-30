@@ -7,6 +7,12 @@
     "icon": "./assets/icon.png",
     "scheme": "grocery-list",
     "userInterfaceStyle": "light",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/2417be7a-1eab-4343-ba94-31735963b310"
+    },
     "ios": {
       "supportsTablet": true
     },

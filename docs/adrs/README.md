@@ -41,6 +41,7 @@ auth) until #87; the architecture, local storage and port bridge records kept
 | [ADR-013](ADR-013-tri-state-sweep-decision.md) | Tri-state sweep decision (undecided / needed / not-needed); area completion derived, not stored |
 | [ADR-014](ADR-014-swipe-via-gesture-handler.md) | Row swipe as a 3-position slider via react-native-gesture-handler |
 | [ADR-015-firestore-cloud-backend](ADR-015-firestore-cloud-backend.md) | Firestore as cloud backend |
+| [ADR-018-over-the-air-updates-for-the-phone](ADR-018-over-the-air-updates-for-the-phone.md) | App code reaches the phone over the air (EAS Update, `phone` build, fingerprint runtime version) |
 | [product/adr-001-realtime-listener-integration](../product/architecture/adr-001-realtime-listener-integration.md) | Real-time listener integration |
 | [product/adr-002-firestore-trip-storage](../product/architecture/adr-002-firestore-trip-storage.md) | Firestore trip storage adapter |
 | [product/adr-004-legacy-section-order-wipe-migration](../product/architecture/adr-004-legacy-section-order-wipe-migration.md) | Wipe-on-detect for legacy section orders |
