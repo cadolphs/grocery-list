@@ -38,22 +38,38 @@ export const templateHeadings = (template) =>
   [...stripComments(template).matchAll(/^##\s+(.+?)\s*$/gm)].map((m) => m[1]);
 
 // `Name: <!-- hint -->` lines of the template (comment kept in the raw text).
+// A name may be more than one word (`Blast radius`).
 export const templateFields = (template) =>
-  [...template.matchAll(/^([A-Z][A-Za-z]*):\s*<!--/gm)].map((m) => m[1]);
+  [...template.matchAll(/^([A-Z][A-Za-z ]*):[ \t]*<!--/gm)].map((m) => m[1]);
 
-// Text under `## heading`, comments removed, up to the next `## ` heading.
-const sectionText = (body, heading) => {
-  const clean = stripComments(body);
-  const parts = clean.split(/^##\s+/m).slice(1);
-  const part = parts.find((p) => p.split('\n')[0].trim() === heading);
-  // Field lines (`Door: two-way`) are not prose; only count free text.
-  return part
-    ? part
+// The part of `text` under `## heading`, up to the next `## ` heading, without
+// the heading line itself. Null when the heading is absent.
+const rawSection = (text, heading) => {
+  const part = text
+    .split(/^##\s+/m)
+    .slice(1)
+    .find((p) => p.split('\n')[0].trim() === heading);
+  return part === undefined ? null : part.split('\n').slice(1).join('\n');
+};
+
+// Headings whose template section holds only field lines (Merge Danger,
+// Housekeeping). The field checks cover them, so they need no prose.
+export const fieldOnlyHeadings = (template) =>
+  templateHeadings(template).filter(
+    (heading) => templateFields(rawSection(template, heading) ?? '').length > 0,
+  );
+
+// Free text under `## heading`, comments removed. The template's field lines
+// (`Door: two-way`) are not prose. Only those names are dropped, so a line
+// like `Before: 3 failing` still counts.
+const sectionText = (body, heading, fields) => {
+  const section = rawSection(stripComments(body), heading);
+  return section === null
+    ? null
+    : section
         .split('\n')
-        .slice(1)
-        .filter((line) => !/^[A-Z][A-Za-z]*:/.test(line))
-        .join('\n')
-    : null;
+        .filter((line) => !fields.some((name) => line.startsWith(`${name}:`)))
+        .join('\n');
 };
 
 const fieldValue = (body, name) => {
@@ -75,15 +91,17 @@ const FIELD_PATTERNS = {
 export const checkPrBody = ({ template, body, labels = [] }) => {
   const problems = [];
   const text = body ?? '';
+  const fields = templateFields(template);
+  const fieldOnly = fieldOnlyHeadings(template);
 
   for (const heading of templateHeadings(template)) {
-    const content = sectionText(text, heading);
+    const content = sectionText(text, heading, fields);
     if (content === null) problems.push(`missing section "## ${heading}"`);
-    else if (heading !== 'System recap' && content.trim() === '')
+    else if (!fieldOnly.includes(heading) && content.trim() === '')
       problems.push(`section "## ${heading}" is empty`);
   }
 
-  for (const name of templateFields(template)) {
+  for (const name of fields) {
     const value = fieldValue(text, name);
     if (value === null || value === '') {
       problems.push(`field "${name}:" is missing or unfilled`);

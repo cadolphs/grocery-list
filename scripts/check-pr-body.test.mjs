@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   checkPrBody,
+  fieldOnlyHeadings,
   templateFields,
   templateHeadings,
 } from './check-pr-body.mjs';
@@ -12,44 +13,49 @@ const template = readFileSync(
   'utf8',
 );
 
-const GOOD = `## Intent
+const GOOD = `## Summary
 
-Does a thing.
+Does a thing, because.
 
-Door: two-way
-
-Cleanup: none
-
-Friction: #61
-
-## Why
-
-Because.
-
-## Testing
+## Evidence
 
 verify green.
 
-## System recap
+## Merge Danger
 
+Door: two-way
+Blast radius: CI
 Risk: medium (new dep)
 Touches: CI gate (adds)
+
+## Housekeeping
+
+Cleanup: none
+Friction: #61
 `;
 
 describe('template parsing', () => {
   it('reads headings and fields from the real template', () => {
     assert.deepEqual(templateHeadings(template), [
-      'Intent',
-      'Why',
-      'Testing',
-      'System recap',
+      'Summary',
+      'Evidence',
+      'Merge Danger',
+      'Housekeeping',
     ]);
     assert.deepEqual(templateFields(template), [
       'Door',
-      'Cleanup',
-      'Friction',
+      'Blast radius',
       'Risk',
       'Touches',
+      'Cleanup',
+      'Friction',
+    ]);
+  });
+
+  it('finds the sections that hold only fields', () => {
+    assert.deepEqual(fieldOnlyHeadings(template), [
+      'Merge Danger',
+      'Housekeeping',
     ]);
   });
 });
@@ -71,11 +77,11 @@ describe('checkPrBody', () => {
   it('rejects a body with its own headings instead of the template', () => {
     const result = checkPrBody({
       template,
-      body: '## What\n\nstuff\n\n## Testing\n\nok\n\nRisk: low',
+      body: '## What\n\nstuff\n\n## Evidence\n\nok\n\nRisk: low',
     });
     assert.equal(result.ok, false);
-    assert.ok(result.problems.includes('missing section "## Intent"'));
-    assert.ok(result.problems.includes('missing section "## Why"'));
+    assert.ok(result.problems.includes('missing section "## Summary"'));
+    assert.ok(result.problems.includes('missing section "## Merge Danger"'));
   });
 
   it('rejects an empty body and undefined', () => {
@@ -86,9 +92,24 @@ describe('checkPrBody', () => {
   it('rejects an empty section even when other sections are filled', () => {
     const result = checkPrBody({
       template,
-      body: GOOD.replace('Because.', ''),
+      body: GOOD.replace('verify green.', ''),
     });
-    assert.deepEqual(result.problems, ['section "## Why" is empty']);
+    assert.deepEqual(result.problems, ['section "## Evidence" is empty']);
+  });
+
+  it('counts a prose line that looks like a field as content', () => {
+    const body = GOOD.replace('verify green.', 'Before: 3 failing\nAfter: 0');
+    assert.equal(checkPrBody({ template, body }).ok, true);
+  });
+
+  it('accepts a field-only section without prose, but checks its fields', () => {
+    const result = checkPrBody({
+      template,
+      body: GOOD.replace('Blast radius: CI', 'Blast radius:'),
+    });
+    assert.deepEqual(result.problems, [
+      'field "Blast radius:" is missing or unfilled',
+    ]);
   });
 
   it('rejects a field value outside the template options', () => {
@@ -120,14 +141,14 @@ describe('checkPrBody', () => {
   });
 
   it('does not count text inside HTML comments as content', () => {
-    const body = GOOD.replace('Because.', '<!-- Because. -->');
+    const body = GOOD.replace('verify green.', '<!-- verify green. -->');
     assert.equal(checkPrBody({ template, body }).ok, false);
   });
 
   it('strips nested comment openers completely', () => {
-    const body = GOOD.replace('Because.', '<!<!-- x -->-- hidden -->');
+    const body = GOOD.replace('verify green.', '<!<!-- x -->-- hidden -->');
     assert.deepEqual(checkPrBody({ template, body }).problems, [
-      'section "## Why" is empty',
+      'section "## Evidence" is empty',
     ]);
   });
 });

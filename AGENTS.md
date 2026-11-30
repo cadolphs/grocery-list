@@ -48,7 +48,7 @@ This file is a map. Open the page that owns the task:
 | Tier | What | Gate | Who merges |
 | --- | --- | --- | --- |
 | low | Docs, tests, refactors, UI or domain changes that compose existing primitives | CI green | agent |
-| medium | Changes that extend a primitive's behavior or contract, storage/sync adapters, new dependencies | CI green + control CLI proof in **Testing** | human |
+| medium | Changes that extend a primitive's behavior or contract, storage/sync adapters, new dependencies | CI green + control CLI proof in **Evidence** | human |
 | high | `firestore.rules`, `src/auth/`, auth flows, `.github/workflows/`, `firebase.json`, `eas.json`, `app.json` | CI green + proof + human approval | human |
 
 The `PR hygiene` check (`.github/workflows/pr-hygiene.yml`), which branch

@@ -48,7 +48,7 @@ Sign in **only** the dedicated test account the maintainer provides through
 `.env` at the repo root, which `npm run control` loads). Never create
 accounts, never touch another account's data, never use the Firebase CLI or
 console (ADR-011). Without those variables, prove signed-out flows and rely on
-jest for the rest; say so under **Testing**.
+jest for the rest; say so under **Evidence**.
 
 Cloud sessions use the same account: the maintainer sets `CONTROL_EMAIL` and
 `CONTROL_PASSWORD` in the cloud environment and allows
@@ -86,4 +86,4 @@ React Native `testID`s render as `data-testid` on web. Screen test IDs are in
 5. After merge: `health --sha <merge-sha>` (the ship loop's deploy check runs
    it).
 
-Cite the exact commands and results under **Testing** in the PR.
+Cite the exact commands and results under **Evidence** in the PR.

@@ -34,13 +34,13 @@ Spend your attention on what they cannot see.
 1. **Correctness**: bugs, missed edge cases, off-by-one, empty and null inputs,
    ordering, async races, state that is not cleaned up (listeners,
    subscriptions), error paths that swallow failures.
-2. **Behavior versus intent**: does the diff do what the PR's Intent says, no
+2. **Behavior versus intent**: does the diff do what the PR's **Summary** says, no
    more and no less? Flag unrelated changes riding along.
 3. **Risk tier**: compare the declared `Risk:` with the changed paths and the
    tier table in `AGENTS.md`. Say if it is too low. (CI also checks paths; you
    judge the cases paths cannot show: a change to a primitive's contract, a
    data-shape change, an auth flow.)
-4. **Testing claims**: does the **Testing** section claim anything the diff and
+4. **Testing claims**: does the **Evidence** section claim anything the diff and
    the test changes do not support? Did new behavior get a test that would fail
    without the change? Tests that cannot fail (no assertion, assert on the
    mock, assert the setup) count as findings.
