@@ -6,6 +6,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { StoreView } from './StoreView';
+import { theme } from './theme';
 import { ServiceProvider } from './ServiceProvider';
 import { createStapleLibrary } from '../domain/staple-library';
 import { createTrip } from '../domain/trip';
@@ -142,12 +143,12 @@ describe('StoreView checked items', () => {
     ).toBeTruthy();
     expect(screen.getByTestId('checked-Bread')).toBeTruthy();
     expect(nameStyle(screen.getByText('Bread'))).toMatchObject({
-      color: '#767676',
+      color: theme.color.textDone,
       textDecorationLine: 'line-through',
     });
     expect(
       screen.getByRole('checkbox', { name: 'Apple', checked: false }),
     ).toBeTruthy();
-    expect(nameStyle(screen.getByText('Apple')).color).toBe('#111111');
+    expect(nameStyle(screen.getByText('Apple')).color).toBe(theme.color.text);
   });
 });

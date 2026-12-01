@@ -85,7 +85,7 @@ describe('home mode rows style Needed and Not needed apart', () => {
       ? Object.assign({}, ...text.props.style.filter(Boolean))
       : text.props.style;
 
-    expect(flatStyle.color).toBe('#767676');
+    expect(flatStyle.color).toBe(theme.color.textDone);
     expect(flatStyle.textDecorationLine).toBe('line-through');
   });
 });
@@ -322,7 +322,7 @@ describe('sweep mode shows one-offs section separately', () => {
       ? Object.assign({}, ...item.props.style.filter(Boolean))
       : item.props.style;
 
-    expect(flatStyle.color).not.toBe('#767676');
+    expect(flatStyle.color).not.toBe(theme.color.textDone);
     expect(flatStyle.textDecorationLine).not.toBe('line-through');
   });
 });

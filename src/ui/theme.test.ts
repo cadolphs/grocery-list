@@ -52,8 +52,8 @@ describe('theme contrast (WCAG AA)', () => {
   });
 
   // #128: done (checked, Not needed) names must look clearly finished, not one
-  // step lighter than secondary text: close to the AA floor on the card.
-  it('makes textDone clearly lighter than textMuted on the card', () => {
+  // step lighter than secondary text (textMuted is 8.5:1 on the card).
+  it('keeps textDone close to the AA floor on the card', () => {
     expect(contrast(color.textDone, color.tile)).toBeLessThan(5);
   });
 
