@@ -1,7 +1,1 @@
-[
-  {
-    "id": "GHSA-fc5q-39xc-vjpf",
-    "reason": "picomatch ReDoS (<=4.0.7). No patched release exists (4.0.7 is the newest). Reached through jest, metro, expo and typescript-eslint globbing in build and test tooling, never on user input. Recheck for a 4.0.8 or later.",
-    "expires": "2027-02-15"
-  }
-]
+[]
