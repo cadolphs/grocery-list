@@ -32,6 +32,8 @@ const pairs: [foreground: Token, background: Token, minimum: number][] = [
   ['textMuted', 'tile', TEXT],
   ['textMuted', 'surface', TEXT],
   ['textMuted', 'accentSoft', TEXT],
+  ['textDone', 'tile', TEXT],
+  ['textDone', 'surface', TEXT],
   ['onAccent', 'accent', TEXT],
   ['inverseText', 'inverse', TEXT],
   ['inverseText', 'danger', TEXT],
@@ -47,6 +49,12 @@ const pairs: [foreground: Token, background: Token, minimum: number][] = [
 describe('theme contrast (WCAG AA)', () => {
   it.each(pairs)('%s on %s is at least %s:1', (fg, bg, minimum) => {
     expect(contrast(color[fg], color[bg])).toBeGreaterThanOrEqual(minimum);
+  });
+
+  // #128: done (checked, Not needed) names must look clearly finished, not one
+  // step lighter than secondary text: close to the AA floor on the card.
+  it('makes textDone clearly lighter than textMuted on the card', () => {
+    expect(contrast(color.textDone, color.tile)).toBeLessThan(5);
   });
 
   it('keeps accent a fill: it is not readable as text on the page', () => {

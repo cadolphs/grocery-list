@@ -74,6 +74,11 @@ export const TripItemRow = ({
     }
   };
 
+  // #128: every store row carries a checkbox, so a checked item is obvious at
+  // arm's length even when the native strikethrough fails to render.
+  const isStoreRow = mode === 'store';
+  const isChecked = isStoreRow && item.inCart;
+
   const row = (
     <View
       style={[styles.row, isSweepRow && styles[sweepRowStyle[item.decision]]]}
@@ -82,15 +87,25 @@ export const TripItemRow = ({
       }
     >
       <Pressable
-        style={styles.itemPressable}
+        style={[styles.itemPressable, isStoreRow && styles.storePressable]}
         onPress={handlePress}
         onLongPress={handleLongPress}
         testID={item.inCart ? `checked-${item.name}` : undefined}
+        {...(isStoreRow && {
+          accessibilityRole: 'checkbox' as const,
+          accessibilityLabel: item.name,
+          accessibilityState: { checked: item.inCart },
+        })}
       >
+        {isStoreRow && (
+          <View style={[styles.checkbox, isChecked && styles.checkboxChecked]}>
+            {isChecked && <Text style={styles.checkmark}>{'\u2713'}</Text>}
+          </View>
+        )}
         <Text
           style={[
             styles.itemName,
-            item.inCart && mode === 'store' && styles.checkedText,
+            isChecked && styles.checkedText,
             mode === 'home' && styles[homeTextStyle[item.decision]],
           ]}
         >
@@ -193,19 +208,45 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: theme.target.min,
   },
+  storePressable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  // Empty box when unchecked; solid ink with a white tick when checked.
+  checkbox: {
+    width: theme.space.xl,
+    height: theme.space.xl,
+    marginRight: theme.space.sm,
+    borderWidth: theme.border.width,
+    borderColor: theme.color.border,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.color.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxChecked: {
+    backgroundColor: theme.color.inverse,
+    borderColor: theme.color.inverse,
+  },
+  checkmark: {
+    fontSize: theme.font.size.sm,
+    fontWeight: theme.font.weight.bold,
+    color: theme.color.inverseText,
+  },
   itemName: {
     fontSize: theme.font.size.md,
     color: theme.color.text,
   },
   checkedText: {
     textDecorationLine: 'line-through',
-    color: theme.color.textMuted,
+    color: theme.color.textDone,
   },
   neededText: {
     color: theme.color.text,
   },
   notNeededText: {
-    color: theme.color.textMuted,
+    color: theme.color.textDone,
     textDecorationLine: 'line-through',
   },
   editButton: {

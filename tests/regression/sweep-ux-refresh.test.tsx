@@ -74,7 +74,8 @@ describe('home mode rows style Needed and Not needed apart', () => {
     expect(flatStyle.color).toBe(theme.color.text);
   });
 
-  it('renders Not needed item with muted strikethrough text', () => {
+  // #128: Not needed reads as done, like a checked store item.
+  it('renders Not needed item with done strikethrough text', () => {
     const item = createTripItem({ decision: 'not-needed' });
 
     render(<TripItemRow item={item} mode="home" />);
@@ -84,7 +85,7 @@ describe('home mode rows style Needed and Not needed apart', () => {
       ? Object.assign({}, ...text.props.style.filter(Boolean))
       : text.props.style;
 
-    expect(flatStyle.color).toBe(theme.color.textMuted);
+    expect(flatStyle.color).toBe('#767676');
     expect(flatStyle.textDecorationLine).toBe('line-through');
   });
 });
@@ -321,7 +322,7 @@ describe('sweep mode shows one-offs section separately', () => {
       ? Object.assign({}, ...item.props.style.filter(Boolean))
       : item.props.style;
 
-    expect(flatStyle.color).not.toBe(theme.color.textMuted);
+    expect(flatStyle.color).not.toBe('#767676');
     expect(flatStyle.textDecorationLine).not.toBe('line-through');
   });
 });
