@@ -91,7 +91,7 @@ const FIELD_PATTERNS = {
 // A screen change proves itself with a picture (#136 shipped without one).
 // Comments are already stripped, so a commented-out image does not count.
 const MEDIA_LINK =
-  /!\[[^\]]*\]\([^)]+\)|<img\s|<video\s|\.(png|jpe?g|gif|webp|webm|mp4|mov)\b/i;
+  /!\[[^\]]*\]\([^)]+\)|<img\s|<video\s|https?:\/\/[^\s)]+\.(png|jpe?g|gif|webp|webm|mp4|mov)\b/i;
 const showsUi = (evidence) =>
   MEDIA_LINK.test(evidence) || /^\s*No screenshot:\s*\S/im.test(evidence);
 

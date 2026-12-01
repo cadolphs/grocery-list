@@ -167,6 +167,11 @@ describe('checkPrBody', () => {
         );
     });
 
+    it('does not count a file name mentioned in prose', () => {
+      const body = withEvidence('Updated icon.png and see flow.mov.');
+      assert.equal(checkPrBody({ template, body }).ok, false);
+    });
+
     it('accepts a stated reason in place of the screenshot', () => {
       const body = withEvidence('No screenshot: only a testID changed.');
       assert.equal(checkPrBody({ template, body }).ok, true);

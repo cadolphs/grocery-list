@@ -22,8 +22,13 @@ on:
     types: [opened, reopened, labeled, synchronize]
   workflow_dispatch:
 
+# Any other label's `labeled` event gets a group of its own, so adding
+# `P2` or `friction-skipped` cannot cancel a build that is already running.
 concurrency:
-  group: eas-preview-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    eas-preview-${{ github.event.pull_request.number || github.ref }}-${{
+    (github.event.action == 'labeled' && github.event.label.name != 'eas-preview')
+    && github.event.label.name || 'build' }}
   cancel-in-progress: true
 
 env:
@@ -32,12 +37,13 @@ env:
 jobs:
   native-files:
     name: Detect native inputs
-    # dependabot[bot] cannot read EXPO_TOKEN, so its lockfile PRs would only
-    # fail at the EAS step; a human labels those instead.
+    # dependabot[bot] and fork PRs cannot read EXPO_TOKEN, so their builds
+    # would only fail at the EAS step; a human labels those instead.
     if: >-
       github.event_name == 'pull_request' &&
       github.event.action != 'labeled' &&
-      github.actor != 'dependabot[bot]'
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
@@ -48,9 +54,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          NATIVE_FILES: '^(package\.json|package-lock\.json|app\.json|app\.config\.[jt]s|eas\.json|android/|ios/|plugins/)'
+          NATIVE_FILES: '^(package\.json|package-lock\.json|app\.json|app\.config\.[jt]s|eas\.json|android/|ios/|plugins/|patches/)'
+        # Capture first: a failing `gh pr diff` fails the job instead of
+        # reading as "no native files".
         run: |
-          if gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only | grep -qE "$NATIVE_FILES"; then
+          files="$(gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only)"
+          if grep -qE "$NATIVE_FILES" <<< "$files"; then
             echo "touched=true" >> "$GITHUB_OUTPUT"
           else
             echo "touched=false" >> "$GITHUB_OUTPUT"
