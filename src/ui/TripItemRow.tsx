@@ -92,9 +92,11 @@ export const TripItemRow = ({
         onLongPress={handleLongPress}
         testID={item.inCart ? `checked-${item.name}` : undefined}
         {...(isStoreRow && {
-          accessibilityRole: 'checkbox' as const,
-          accessibilityLabel: item.name,
-          accessibilityState: { checked: item.inCart },
+          // aria-* props, not accessibilityState: react-native-web drops
+          // accessibilityState.checked, so web would announce no state.
+          role: 'checkbox' as const,
+          'aria-label': item.name,
+          'aria-checked': item.inCart,
         })}
       >
         {isStoreRow && (
