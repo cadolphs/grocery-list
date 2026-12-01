@@ -37,9 +37,10 @@ rollback, manual fallback, and service-account rotation — see
 
 The maintainer's Android phone runs the `phone` EAS build and gets new
 JavaScript over the air: every green `main` publishes an update via
-`.github/workflows/publish-update.yml` (same runbook). A PR labelled
-`eas-preview` gets an EAS Android preview build started from
-`.github/workflows/eas-preview.yml`; the build link lands in a PR comment.
+`.github/workflows/publish-update.yml` (same runbook). A PR that
+touches a native input (or carries the `eas-preview` label) gets an EAS
+Android preview build started from `.github/workflows/eas-preview.yml`; the
+build link lands in a PR comment.
 
 ## Architecture
 

@@ -10,7 +10,9 @@ component tree, file tree, diff sketch or mermaid (the `pr` skill shows each).
 
 <!--
 Before and after: a screenshot or --record video for UI changes, otherwise the
-test or command output that failed before and passes now.
+test or command output that failed before and passes now. `Touches: Screens`
+fails CI without an image or video link, or a `No screenshot: <reason>` line.
+Hosting: see the control-grocery-list skill.
 Commands run and their results: `npm run verify`, then control CLI proof, e.g.
 `npm run control -- browse --path / --click settings-button --contains "Section Order" --record`
 or `npm run control -- execute --code-file <fixture.mjs>`. What data you used.

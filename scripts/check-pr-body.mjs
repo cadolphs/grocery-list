@@ -88,6 +88,13 @@ const FIELD_PATTERNS = {
   Risk: /^(low|medium|high)\b/i,
 };
 
+// A screen change proves itself with a picture (#136 shipped without one).
+// Comments are already stripped, so a commented-out image does not count.
+const MEDIA_LINK =
+  /!\[[^\]]*\]\([^)]+\)|<img\s|<video\s|\.(png|jpe?g|gif|webp|webm|mp4|mov)\b/i;
+const showsUi = (evidence) =>
+  MEDIA_LINK.test(evidence) || /^\s*No screenshot:\s*\S/im.test(evidence);
+
 export const checkPrBody = ({ template, body, labels = [] }) => {
   const problems = [];
   const text = body ?? '';
@@ -118,6 +125,15 @@ export const checkPrBody = ({ template, body, labels = [] }) => {
   if (/^none\b/i.test(friction ?? '') && !labels.includes('friction-skipped'))
     problems.push(
       'Friction: none needs the `friction-skipped` label (or file the friction issue and write its number)',
+    );
+
+  const evidence = sectionText(text, 'Evidence', fields) ?? '';
+  if (
+    /^Screens\b/i.test(fieldValue(text, 'Touches') ?? '') &&
+    !showsUi(evidence)
+  )
+    problems.push(
+      'Touches: Screens needs a before/after screenshot or video in Evidence (or a "No screenshot: <reason>" line)',
     );
 
   return { ok: problems.length === 0, problems };

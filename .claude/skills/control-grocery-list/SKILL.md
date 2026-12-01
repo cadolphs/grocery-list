@@ -87,3 +87,21 @@ React Native `testID`s render as `data-testid` on web. Screen test IDs are in
    it).
 
 Cite the exact commands and results under **Evidence** in the PR.
+
+### Screenshots in the PR
+
+A PR with `Touches: Screens` fails `check-pr-body` without an image or video in
+**Evidence**. Take the before shot on `origin/main` (`git switch --detach`),
+the after shot on the branch, then commit both to the `pr-assets` orphan
+branch under `pr-<N>/` without leaving your branch:
+
+```bash
+export GIT_INDEX_FILE=$(mktemp -u) && git fetch -q origin pr-assets && git read-tree origin/pr-assets
+for f in before after; do git update-index --add --cacheinfo 100644,$(git hash-object -w .control/$f.png),pr-<N>/store-$f.png; done
+c=$(git commit-tree $(git write-tree) -p origin/pr-assets -m "pr-<N>: screenshots") && unset GIT_INDEX_FILE
+git push -q origin "${c}:refs/heads/pr-assets"
+```
+
+Embed with `https://github.com/cadolphs/grocery-list/blob/pr-assets/pr-<N>/store-after.png?raw=true`.
+`raw.githubusercontent.com` 404s for a minute after the push; the `blob`
+link with `?raw=true` works sooner.

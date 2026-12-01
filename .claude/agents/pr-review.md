@@ -25,7 +25,7 @@ Read surrounding code and tests, not only the changed lines.
 ## Do not repeat the linters
 
 `npm run verify` already checked types, lint (no classes, layer boundaries,
-unused code, hex colors, hooks rules), formatting, sibling tests, the feature
+unused code, hex colors, accessibilityState, hooks rules), formatting, sibling tests, the feature
 map, dead code, and that tests pass. Do not report anything those would catch.
 Spend your attention on what they cannot see.
 
@@ -49,6 +49,10 @@ Spend your attention on what they cannot see.
 6. **Data and security**: Firestore schema or rules changes, data written under
    a new shape without migration, secrets, user input reaching queries, new
    permissions in workflows.
+7. **Domain language**: read `GLOSSARY.md`. New or renamed identifiers, test
+   names, comments and user-facing strings use its terms; flag each one that
+   uses an `_Avoid_` word instead (an `isChecked` for an item In cart, say).
+   Platform terms such as `checkbox` or `aria-checked` are fine.
 
 ## Output
 

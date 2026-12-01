@@ -76,13 +76,13 @@ configured. When unsure, pick the higher tier.
 
 ## Native builds
 
-`npm run verify` never builds native code. Put the `eas-preview` label on a PR
-that touches `package.json`, `package-lock.json`, `app.json`, `eas.json`, or
-native config: `.github/workflows/eas-preview.yml` then starts an EAS Android
-preview build and comments the build page link (`--no-wait`; check the result
-on expo.dev before merging). It needs the maintainer's `EXPO_TOKEN` secret, so
-a missing link means the secret, not the change. Agents apply the label
-themselves when the rule matches.
+`npm run verify` never builds native code. A PR that touches `package.json`,
+`package-lock.json`, `app.json`, `eas.json`, or native config starts an EAS
+Android preview build by itself (`.github/workflows/eas-preview.yml`), which
+comments the build page link; the `eas-preview` label forces one on any other
+PR. The build is informational: it sits in a free-tier queue, so merge on green
+CI without waiting for it. It needs the maintainer's `EXPO_TOKEN` secret, so a
+missing link means the secret, not the change.
 
 ## Dependency upgrades
 

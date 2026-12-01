@@ -140,6 +140,48 @@ describe('checkPrBody', () => {
     );
   });
 
+  describe('a PR that touches Screens', () => {
+    const screens = GOOD.replace(
+      'Touches: CI gate (adds)',
+      'Touches: Screens: Store rows (extends)',
+    );
+    const withEvidence = (evidence) =>
+      screens.replace('verify green.', `verify green.\n\n${evidence}`);
+
+    it('rejects Evidence with no screenshot or video', () => {
+      const result = checkPrBody({ template, body: screens });
+      assert.equal(result.ok, false);
+      assert.match(result.problems[0], /screenshot/);
+    });
+
+    it('accepts a markdown image, an <img> tag or a video link', () => {
+      for (const evidence of [
+        '![Store after](https://github.com/o/r/blob/pr-assets/pr-1/after.png?raw=true)',
+        '<img src="https://example.com/after.png" width="300">',
+        '[recording](https://github.com/o/r/blob/pr-assets/pr-1/flow.webm?raw=true)',
+      ])
+        assert.deepEqual(
+          checkPrBody({ template, body: withEvidence(evidence) }).problems,
+          [],
+          evidence,
+        );
+    });
+
+    it('accepts a stated reason in place of the screenshot', () => {
+      const body = withEvidence('No screenshot: only a testID changed.');
+      assert.equal(checkPrBody({ template, body }).ok, true);
+    });
+
+    it('does not count an image inside an HTML comment', () => {
+      const body = withEvidence('<!-- ![x](https://e.com/a.png) -->');
+      assert.equal(checkPrBody({ template, body }).ok, false);
+    });
+
+    it('leaves PRs that touch other areas alone', () => {
+      assert.equal(checkPrBody({ template, body: GOOD }).ok, true);
+    });
+  });
+
   it('does not count text inside HTML comments as content', () => {
     const body = GOOD.replace('verify green.', '<!-- verify green. -->');
     assert.equal(checkPrBody({ template, body }).ok, false);
