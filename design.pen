@@ -669,6 +669,14 @@
     "fontBody": {
       "type": "string",
       "value": "Inter"
+    },
+    "textDone": {
+      "type": "color",
+      "value": "#767676"
+    },
+    "radiusXs": {
+      "type": "number",
+      "value": 4
     }
   },
   "fileToken": "aec21359-e78e-44d8-b147-fb42127e42e8"
