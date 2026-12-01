@@ -100,7 +100,10 @@ export const TripItemRow = ({
         })}
       >
         {isStoreRow && (
-          <View style={[styles.checkbox, isChecked && styles.checkboxChecked]}>
+          <View
+            style={[styles.checkbox, isChecked && styles.checkboxChecked]}
+            testID={`checkbox-${item.name}`}
+          >
             {isChecked && <Text style={styles.checkmark}>{'\u2713'}</Text>}
           </View>
         )}

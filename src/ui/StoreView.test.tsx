@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import { StoreView } from './StoreView';
 import { theme } from './theme';
 import { ServiceProvider } from './ServiceProvider';
@@ -142,6 +142,13 @@ describe('StoreView checked items', () => {
       screen.getByRole('checkbox', { name: 'Bread', checked: true }),
     ).toBeTruthy();
     expect(screen.getByTestId('checked-Bread')).toBeTruthy();
+    // The box and its tick are the cue that survives a missing strikethrough.
+    expect(
+      within(screen.getByTestId('checkbox-Bread')).getByText('\u2713'),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByTestId('checkbox-Apple')).queryByText('\u2713'),
+    ).toBeNull();
     expect(nameStyle(screen.getByText('Bread'))).toMatchObject({
       color: theme.color.textDone,
       textDecorationLine: 'line-through',
