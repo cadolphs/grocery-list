@@ -129,7 +129,7 @@ export const TripItemRow = ({
             onPress={() => onSetDecision(item.id, 'needed')}
             testID={`mark-needed-${item.name}`}
             accessibilityLabel={`Mark ${item.name} needed`}
-            accessibilityState={{ selected: isNeeded(item) }}
+            aria-selected={isNeeded(item)}
           >
             <Text style={styles.decisionIcon}>{CHECKMARK}</Text>
           </Pressable>
@@ -141,7 +141,7 @@ export const TripItemRow = ({
             onPress={() => onSetDecision(item.id, 'not-needed')}
             testID={`mark-not-needed-${item.name}`}
             accessibilityLabel={`Mark ${item.name} not needed`}
-            accessibilityState={{ selected: item.decision === 'not-needed' }}
+            aria-selected={item.decision === 'not-needed'}
           >
             <Text style={styles.decisionIcon}>{'\u2717'}</Text>
           </Pressable>

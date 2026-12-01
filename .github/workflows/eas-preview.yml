@@ -5,7 +5,10 @@ name: EAS Preview (Android)
 # posts the build page link; the build itself runs on EAS, not here.
 #
 # Triggers (issue #22):
-# - adding the `eas-preview` label to a PR (only that label's `labeled` event
+# - a PR whose diff touches a native input (NATIVE_FILES below) builds on open
+#   and on every push, no label needed. A label added by a workflow's
+#   GITHUB_TOKEN would not start this one, so the check lives here.
+# - adding the `eas-preview` label to any PR (only that label's `labeled` event
 #   runs; other labels added alongside it do not, issue #38).
 # - later pushes to the PR rebuild while the label stays on.
 # - workflow_dispatch on any branch.
@@ -16,27 +19,66 @@ name: EAS Preview (Android)
 
 on:
   pull_request:
-    types: [labeled, synchronize]
+    types: [opened, reopened, labeled, synchronize]
   workflow_dispatch:
 
+# Any other label's `labeled` event gets a group of its own, so adding
+# `P2` or `friction-skipped` cannot cancel a build that is already running.
 concurrency:
-  group: eas-preview-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    eas-preview-${{ github.event.pull_request.number || github.ref }}-${{
+    (github.event.action == 'labeled' && github.event.label.name != 'eas-preview')
+    && github.event.label.name || 'build' }}
   cancel-in-progress: true
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  native-files:
+    name: Detect native inputs
+    # dependabot[bot] and fork PRs cannot read EXPO_TOKEN, so their builds
+    # would only fail at the EAS step; a human labels those instead.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action != 'labeled' &&
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      touched: ${{ steps.diff.outputs.touched }}
+    steps:
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          NATIVE_FILES: '^(package\.json|package-lock\.json|app\.json|app\.config\.[jt]s|eas\.json|android/|ios/|plugins/|patches/)'
+        # Capture first: a failing `gh pr diff` fails the job instead of
+        # reading as "no native files".
+        run: |
+          files="$(gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only)"
+          if grep -qE "$NATIVE_FILES" <<< "$files"; then
+            echo "touched=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "touched=false" >> "$GITHUB_OUTPUT"
+          fi
+
   android-preview:
     name: Android preview build
+    needs: native-files
     # One run per real trigger (issue #38): a `labeled` event fires once per
     # label, so gate it on the label that was added, not on the PR's label set.
+    # !cancelled() lets it run when native-files was skipped (label, dispatch).
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.action == 'labeled' &&
-        github.event.label.name == 'eas-preview') ||
-      (github.event.action == 'synchronize' &&
-        contains(github.event.pull_request.labels.*.name, 'eas-preview'))
+      !cancelled() && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.action == 'labeled' &&
+          github.event.label.name == 'eas-preview') ||
+        (github.event.action == 'synchronize' &&
+          contains(github.event.pull_request.labels.*.name, 'eas-preview')) ||
+        needs.native-files.outputs.touched == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

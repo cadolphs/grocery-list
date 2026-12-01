@@ -530,6 +530,15 @@ describe('HomeView tri-state sweep row (#93)', () => {
     expect(tree.queryByTestId('sweep-row-not-needed-Milk')).toBeNull();
   });
 
+  test('on web, the ✓ / ✗ button for the current decision reports itself selected', async () => {
+    mockedUseIsWeb.mockReturnValue(true);
+    const { tree } = await renderSweepWith({ Milk: 'not-needed' });
+
+    // Jest reads either form; the web-only gap is guarded by lint (#136).
+    expect(tree.getByTestId('mark-not-needed-Milk')).toBeSelected();
+    expect(tree.getByTestId('mark-needed-Milk')).not.toBeSelected();
+  });
+
   test('on native, a row has no ✓ / ✗ buttons', async () => {
     const { tree } = await renderSweepWith({ Milk: 'undecided' });
 

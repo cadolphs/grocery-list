@@ -76,6 +76,14 @@ export default tseslint.config(
           message:
             'No hard-coded hex colors in screens: use theme.color (src/ui/theme.ts).',
         },
+        {
+          // react-native-web reads accessibilityState only for `disabled`, so
+          // web announces no checked or selected state; jest cannot tell (#136).
+          selector:
+            "JSXAttribute[name.name='accessibilityState'] > JSXExpressionContainer > ObjectExpression > Property:not([key.name='disabled'], [key.value='disabled'])",
+          message:
+            'react-native-web drops accessibilityState except `disabled`: use aria-checked / aria-selected / aria-expanded / aria-busy instead.',
+        },
       ],
     },
   },
