@@ -14,6 +14,10 @@ const color = {
   inverseText: '#FFFFFF',
   text: '#111111',
   textMuted: '#4D4D4D',
+  // Struck-through names that need no more attention: In cart in the store,
+  // Not needed at home. A visual token, not a domain term. The lightest grey
+  // that still passes AA text on the card (#128).
+  textDone: '#767676',
   accent: '#FFC933',
   onAccent: '#111111',
   accentSoft: '#FFE9A8',
@@ -29,7 +33,7 @@ export const theme = {
     weight: { regular: '500', bold: '700' },
   },
   space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
-  radius: { md: 8, pill: 9999 },
+  radius: { sm: 4, md: 8, pill: 9999 },
   border: { width: 2 },
   // Hard offset block: 3px right and down, solid ink, no blur.
   shadow: { block: `3px 3px 0px ${color.border}` },

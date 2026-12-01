@@ -1,10 +1,12 @@
 // StoreView render-path tests
-// Behavioral acceptance: section ordering at the call site.
-// Asserts testID render order — no spies on domain helpers.
+// Behavioral acceptance: section ordering at the call site (testID render
+// order, no spies on domain helpers) and how an item in cart reads (#128).
 
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import { StoreView } from './StoreView';
+import { theme } from './theme';
 import { ServiceProvider } from './ServiceProvider';
 import { createStapleLibrary } from '../domain/staple-library';
 import { createTrip } from '../domain/trip';
@@ -111,5 +113,49 @@ describe('StoreView section ordering at the call site', () => {
       'aisle-section-Bakery',
       'aisle-section-Produce',
     ]);
+  });
+});
+
+// #128: an item in cart must be obvious at arm's length, without relying on the
+// strikethrough (which does not always render on native).
+describe('StoreView items in cart', () => {
+  const nameStyle = (
+    node: ReturnType<ReturnType<typeof render>['getByText']>,
+  ) => StyleSheet.flatten(node.props.style);
+
+  test('tapping an item puts it in cart: box ticked, name struck through in grey', () => {
+    // GIVEN a store list with two needed items
+    const { element } = renderStoreViewWithGroups(
+      [makeStaple('Bread', 'Bakery', 1), makeStaple('Apple', 'Produce', 3)],
+      createNullSectionOrderStorage([]),
+    );
+    const screen = render(element);
+    expect(
+      screen.getByRole('checkbox', { name: 'Bread', checked: false }),
+    ).toBeTruthy();
+
+    // WHEN the shopper taps Bread
+    fireEvent.press(screen.getByText('Bread'));
+
+    // THEN Bread reads as a ticked checkbox, its name done; Apple is untouched
+    expect(
+      screen.getByRole('checkbox', { name: 'Bread', checked: true }),
+    ).toBeTruthy();
+    expect(screen.getByTestId('checked-Bread')).toBeTruthy();
+    // The box and its tick are the cue that survives a missing strikethrough.
+    expect(
+      within(screen.getByTestId('checkbox-Bread')).getByText('\u2713'),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByTestId('checkbox-Apple')).queryByText('\u2713'),
+    ).toBeNull();
+    expect(nameStyle(screen.getByText('Bread'))).toMatchObject({
+      color: theme.color.textDone,
+      textDecorationLine: 'line-through',
+    });
+    expect(
+      screen.getByRole('checkbox', { name: 'Apple', checked: false }),
+    ).toBeTruthy();
+    expect(nameStyle(screen.getByText('Apple')).color).toBe(theme.color.text);
   });
 });

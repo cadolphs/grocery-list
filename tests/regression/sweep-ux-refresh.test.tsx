@@ -8,13 +8,14 @@
  * Behavior:
  * - Tap calls onPress
  * - Needed items: text color
- * - Not needed items: muted text with strikethrough
+ * - Not needed items: done grey text with strikethrough
  * - Long-press calls onLongPress in home mode (same as store mode)
  * - AreaSection renders all items inline (no separate Not needed section or
  *   Re-add buttons)
  */
 
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent, screen } from '@testing-library/react-native';
 import { TripItemRow } from '../../src/ui/TripItemRow';
 import { AreaSection } from '../../src/ui/AreaSection';
@@ -67,24 +68,21 @@ describe('home mode rows style Needed and Not needed apart', () => {
     render(<TripItemRow item={item} mode="home" />);
 
     const text = screen.getByText('Milk');
-    const flatStyle = Array.isArray(text.props.style)
-      ? Object.assign({}, ...text.props.style.filter(Boolean))
-      : text.props.style;
+    const flatStyle = StyleSheet.flatten(text.props.style);
 
     expect(flatStyle.color).toBe(theme.color.text);
   });
 
-  it('renders Not needed item with muted strikethrough text', () => {
+  // #128: Not needed reads as done, like an item in cart in the store.
+  it('renders Not needed item with done strikethrough text', () => {
     const item = createTripItem({ decision: 'not-needed' });
 
     render(<TripItemRow item={item} mode="home" />);
 
     const text = screen.getByText('Milk');
-    const flatStyle = Array.isArray(text.props.style)
-      ? Object.assign({}, ...text.props.style.filter(Boolean))
-      : text.props.style;
+    const flatStyle = StyleSheet.flatten(text.props.style);
 
-    expect(flatStyle.color).toBe(theme.color.textMuted);
+    expect(flatStyle.color).toBe(theme.color.textDone);
     expect(flatStyle.textDecorationLine).toBe('line-through');
   });
 });
@@ -317,11 +315,9 @@ describe('sweep mode shows one-offs section separately', () => {
     const item = screen.getByText('Birthday Candles');
     fireEvent.press(item);
 
-    const flatStyle = Array.isArray(item.props.style)
-      ? Object.assign({}, ...item.props.style.filter(Boolean))
-      : item.props.style;
+    const flatStyle = StyleSheet.flatten(item.props.style);
 
-    expect(flatStyle.color).not.toBe(theme.color.textMuted);
+    expect(flatStyle.color).not.toBe(theme.color.textDone);
     expect(flatStyle.textDecorationLine).not.toBe('line-through');
   });
 });
