@@ -14,8 +14,9 @@ const color = {
   inverseText: '#FFFFFF',
   text: '#111111',
   textMuted: '#4D4D4D',
-  // Done names (checked in the store, Not needed at home), struck through.
-  // The lightest grey that still passes AA text on the card (#128).
+  // Struck-through names that need no more attention: In cart in the store,
+  // Not needed at home. A visual token, not a domain term. The lightest grey
+  // that still passes AA text on the card (#128).
   textDone: '#767676',
   accent: '#FFC933',
   onAccent: '#111111',

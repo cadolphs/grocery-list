@@ -1,6 +1,6 @@
 // StoreView render-path tests
-// Behavioral acceptance: section ordering at the call site.
-// Asserts testID render order — no spies on domain helpers.
+// Behavioral acceptance: section ordering at the call site (testID render
+// order, no spies on domain helpers) and how an item in cart reads (#128).
 
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -116,14 +116,14 @@ describe('StoreView section ordering at the call site', () => {
   });
 });
 
-// #128: a checked item must be obvious at arm's length, without relying on the
+// #128: an item in cart must be obvious at arm's length, without relying on the
 // strikethrough (which does not always render on native).
-describe('StoreView checked items', () => {
+describe('StoreView items in cart', () => {
   const nameStyle = (
     node: ReturnType<ReturnType<typeof render>['getByText']>,
   ) => StyleSheet.flatten(node.props.style);
 
-  test('tapping an item checks its box and greys out its struck-through name', () => {
+  test('tapping an item puts it in cart: box ticked, name struck through in grey', () => {
     // GIVEN a store list with two needed items
     const { element } = renderStoreViewWithGroups(
       [makeStaple('Bread', 'Bakery', 1), makeStaple('Apple', 'Produce', 3)],
@@ -137,7 +137,7 @@ describe('StoreView checked items', () => {
     // WHEN the shopper taps Bread
     fireEvent.press(screen.getByText('Bread'));
 
-    // THEN Bread reads as a checked checkbox, its name done; Apple is untouched
+    // THEN Bread reads as a ticked checkbox, its name done; Apple is untouched
     expect(
       screen.getByRole('checkbox', { name: 'Bread', checked: true }),
     ).toBeTruthy();

@@ -10,6 +10,8 @@ import { theme } from './theme';
 import { SweepRowSwipe } from './SweepRowSwipe';
 import { isNeeded } from '../domain/item-grouping';
 
+const CHECKMARK = '\u2713';
+
 type TripItemRowProps = {
   readonly item: TripItem;
   readonly mode: ViewMode;
@@ -74,10 +76,10 @@ export const TripItemRow = ({
     }
   };
 
-  // #128: every store row carries a checkbox, so a checked item is obvious at
+  // #128: every store row carries a checkbox, so an item in cart is obvious at
   // arm's length even when the native strikethrough fails to render.
   const isStoreRow = mode === 'store';
-  const isChecked = isStoreRow && item.inCart;
+  const showsInCart = isStoreRow && item.inCart;
 
   const row = (
     <View
@@ -96,21 +98,21 @@ export const TripItemRow = ({
           // accessibilityState.checked, so web would announce no state.
           role: 'checkbox' as const,
           'aria-label': item.name,
-          'aria-checked': item.inCart,
+          'aria-checked': showsInCart,
         })}
       >
         {isStoreRow && (
           <View
-            style={[styles.checkbox, isChecked && styles.checkboxChecked]}
+            style={[styles.checkbox, showsInCart && styles.checkboxInCart]}
             testID={`checkbox-${item.name}`}
           >
-            {isChecked && <Text style={styles.checkmark}>{'\u2713'}</Text>}
+            {showsInCart && <Text style={styles.checkmark}>{CHECKMARK}</Text>}
           </View>
         )}
         <Text
           style={[
             styles.itemName,
-            isChecked && styles.checkedText,
+            showsInCart && styles.inCartText,
             mode === 'home' && styles[homeTextStyle[item.decision]],
           ]}
         >
@@ -129,7 +131,7 @@ export const TripItemRow = ({
             accessibilityLabel={`Mark ${item.name} needed`}
             accessibilityState={{ selected: isNeeded(item) }}
           >
-            <Text style={styles.decisionIcon}>{'\u2713'}</Text>
+            <Text style={styles.decisionIcon}>{CHECKMARK}</Text>
           </Pressable>
           <Pressable
             style={[
@@ -218,7 +220,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
-  // Empty box when unchecked; solid ink with a white tick when checked.
+  // Empty box when not in cart; solid ink with a white tick when in cart.
   checkbox: {
     width: theme.space.xl,
     height: theme.space.xl,
@@ -230,7 +232,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxChecked: {
+  checkboxInCart: {
     backgroundColor: theme.color.inverse,
     borderColor: theme.color.inverse,
   },
@@ -243,7 +245,7 @@ const styles = StyleSheet.create({
     fontSize: theme.font.size.md,
     color: theme.color.text,
   },
-  checkedText: {
+  inCartText: {
     textDecorationLine: 'line-through',
     color: theme.color.textDone,
   },

@@ -22,6 +22,8 @@ type Token = keyof typeof color;
 // WCAG AA: 4.5:1 for text, 3:1 for large text and UI components.
 const TEXT = 4.5;
 const UI = 3;
+// textDone stays near the AA floor so done names look finished (#128).
+const DONE_CEILING = 5;
 
 const pairs: [foreground: Token, background: Token, minimum: number][] = [
   ['text', 'ground', TEXT],
@@ -51,10 +53,10 @@ describe('theme contrast (WCAG AA)', () => {
     expect(contrast(color[fg], color[bg])).toBeGreaterThanOrEqual(minimum);
   });
 
-  // #128: done (checked, Not needed) names must look clearly finished, not one
+  // #128: done names (In cart, Not needed) must look clearly finished, not one
   // step lighter than secondary text (textMuted is 8.5:1 on the card).
   it('keeps textDone close to the AA floor on the card', () => {
-    expect(contrast(color.textDone, color.tile)).toBeLessThan(5);
+    expect(contrast(color.textDone, color.tile)).toBeLessThan(DONE_CEILING);
   });
 
   it('keeps accent a fill: it is not readable as text on the page', () => {
