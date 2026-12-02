@@ -4,16 +4,19 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   checkFeatureMap,
+  credentialsCheck,
   devServerCheck,
   devServerEnv,
   devServerStaleness,
   firstFreePort,
   isScreenFile,
   localPort,
+  mainCheckoutEnvPath,
   parseArgs,
   parseFeatureMap,
   parsePort,
   pickFallbackBuilds,
+  resolveCredentials,
 } from './control.mjs';
 
 describe('parseArgs', () => {
@@ -290,5 +293,143 @@ describe('firstFreePort', () => {
 
   it('gives up with null when every port it tries is held', async () => {
     assert.equal(await firstFreePort(8081, async () => false), null);
+  });
+});
+
+describe('mainCheckoutEnvPath', () => {
+  it("points at the main checkout's .env from a linked worktree", () => {
+    assert.equal(
+      mainCheckoutEnvPath({
+        gitDir: '/repo/.git/worktrees/x',
+        commonDir: '/repo/.git',
+      }),
+      '/repo/.env',
+    );
+  });
+
+  it('is null in the main checkout, where git dir and common dir match', () => {
+    assert.equal(
+      mainCheckoutEnvPath({ gitDir: '/repo/.git', commonDir: '/repo/.git' }),
+      null,
+    );
+  });
+
+  it('is null outside a git repository', () => {
+    assert.equal(mainCheckoutEnvPath({ gitDir: '', commonDir: '' }), null);
+  });
+
+  it('is null when the common dir is a bare repository with no checkout', () => {
+    assert.equal(
+      mainCheckoutEnvPath({
+        gitDir: '/srv/repo.git/worktrees/x',
+        commonDir: '/srv/repo.git',
+      }),
+      null,
+    );
+  });
+});
+
+describe('resolveCredentials', () => {
+  const main = { CONTROL_EMAIL: 'main@x', CONTROL_PASSWORD: 'main-pw' };
+  const local = { CONTROL_EMAIL: 'local@x', CONTROL_PASSWORD: 'local-pw' };
+
+  it("falls back to the main checkout's .env when nothing else sets them", () => {
+    assert.deepEqual(
+      resolveCredentials({ env: {}, localEnv: {}, mainEnv: main }),
+      { email: 'main@x', password: 'main-pw', source: "main checkout's .env" },
+    );
+  });
+
+  it("names this checkout's .env when node loaded the pair from it", () => {
+    assert.deepEqual(
+      resolveCredentials({ env: { ...local }, localEnv: local, mainEnv: main }),
+      {
+        email: 'local@x',
+        password: 'local-pw',
+        source: "this checkout's .env",
+      },
+    );
+  });
+
+  it('lets exported variables win over both files', () => {
+    assert.deepEqual(
+      resolveCredentials({
+        env: { CONTROL_EMAIL: 'env@x', CONTROL_PASSWORD: 'env-pw' },
+        localEnv: local,
+        mainEnv: main,
+      }),
+      { email: 'env@x', password: 'env-pw', source: 'environment' },
+    );
+  });
+
+  it('names the environment when only one variable matches the local file', () => {
+    assert.equal(
+      resolveCredentials({
+        env: { CONTROL_EMAIL: 'local@x', CONTROL_PASSWORD: 'env-pw' },
+        localEnv: local,
+        mainEnv: {},
+      }).source,
+      'environment',
+    );
+  });
+
+  it('never mixes a half-set environment with the main checkout pair', () => {
+    assert.deepEqual(
+      resolveCredentials({
+        env: { CONTROL_EMAIL: 'env@x', CONTROL_PASSWORD: '' },
+        localEnv: {},
+        mainEnv: main,
+      }),
+      { email: 'main@x', password: 'main-pw', source: "main checkout's .env" },
+    );
+  });
+
+  it('has no source when no place holds both variables', () => {
+    assert.deepEqual(
+      resolveCredentials({
+        env: { CONTROL_EMAIL: 'env@x' },
+        localEnv: {},
+        mainEnv: { CONTROL_PASSWORD: 'main-pw' },
+      }),
+      { email: undefined, password: undefined, source: null },
+    );
+  });
+});
+
+describe('credentialsCheck', () => {
+  const none = { email: undefined, password: undefined, source: null };
+
+  it('passes with the source, never the values', () => {
+    assert.deepEqual(
+      credentialsCheck({
+        credentials: {
+          email: 'main@x',
+          password: 'main-pw',
+          source: "main checkout's .env",
+        },
+        mainEnvPath: '/repo/.env',
+      }),
+      { ok: true, source: "main checkout's .env" },
+    );
+  });
+
+  it('prints the main checkout .env path it read when a worktree has none', () => {
+    const check = credentialsCheck({
+      credentials: none,
+      mainEnvPath: '/repo/.env',
+    });
+    assert.equal(check.ok, false);
+    assert.match(check.fix, /^Set CONTROL_EMAIL and CONTROL_PASSWORD/);
+    assert.match(check.fix, /main checkout's \/repo\/\.env/);
+  });
+
+  it("keeps login's original message in the main checkout", () => {
+    assert.deepEqual(
+      credentialsCheck({ credentials: none, mainEnvPath: null }),
+      {
+        ok: false,
+        fix: 'Set CONTROL_EMAIL and CONTROL_PASSWORD (dedicated test account only, see ADR-011).',
+      },
+    );
   });
 });

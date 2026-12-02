@@ -17,6 +17,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseEnv } from 'node:util';
 
 const root = path.resolve(import.meta.dirname, '..');
 const stateDir = path.join(root, '.control');
@@ -84,6 +85,98 @@ const sessionFile = (origin) =>
     stateDir,
     `session-${createHash('sha1').update(origin).digest('hex').slice(0, 10)}.json`,
   );
+
+// ---------- test-account credentials (#125) ----------
+
+// A linked git worktree has no gitignored `.env` of its own, so `login` falls
+// back to the main checkout's. Null in the main checkout (git dir and common
+// dir are the same), outside a repository, and for a bare repository, which
+// has no checkout to hold a `.env`.
+export const mainCheckoutEnvPath = ({ gitDir, commonDir }) =>
+  gitDir &&
+  commonDir &&
+  gitDir !== commonDir &&
+  path.basename(commonDir) === '.git'
+    ? path.join(path.dirname(commonDir), '.env')
+    : null;
+
+const CREDENTIAL_KEYS = ['CONTROL_EMAIL', 'CONTROL_PASSWORD'];
+
+const hasCredentials = (vars) => CREDENTIAL_KEYS.every((key) => vars[key]);
+
+// The two variables come as a pair from one place: the process environment
+// (which wins), this checkout's `.env`, or the main checkout's `.env`. Node
+// has already copied this checkout's `.env` into `env`
+// (`--env-file-if-exists`, which never overrides an exported variable), so
+// `localEnv` only tells the two apart for the label: a pair equal to the
+// file's is the file's. `source` is null when no place holds both.
+export const resolveCredentials = ({ env, localEnv, mainEnv }) => {
+  const fromLocalFile = CREDENTIAL_KEYS.every(
+    (key) => localEnv[key] === env[key],
+  );
+  const found = hasCredentials(env)
+    ? {
+        vars: env,
+        source: fromLocalFile ? "this checkout's .env" : 'environment',
+      }
+    : hasCredentials(mainEnv)
+      ? { vars: mainEnv, source: "main checkout's .env" }
+      : { vars: {}, source: null };
+  return {
+    email: found.vars.CONTROL_EMAIL,
+    password: found.vars.CONTROL_PASSWORD,
+    source: found.source,
+  };
+};
+
+// In the main checkout this is the message `login` always gave; a worktree
+// adds the main checkout's `.env` it also read.
+const missingCredentialsFix = (mainEnvPath) =>
+  [
+    'Set CONTROL_EMAIL and CONTROL_PASSWORD (dedicated test account only, see ADR-011).',
+    ...(mainEnvPath
+      ? [
+          `Neither the environment, this checkout's .env, nor the main checkout's ${mainEnvPath} has both.`,
+        ]
+      : []),
+  ].join(' ');
+
+// `doctor`'s verdict on the credentials; the source is named, never the values.
+export const credentialsCheck = ({ credentials, mainEnvPath }) =>
+  credentials.source
+    ? { ok: true, source: credentials.source }
+    : { ok: false, fix: missingCredentialsFix(mainEnvPath) };
+
+const readEnvFile = (file) => {
+  try {
+    return parseEnv(readFileSync(file, 'utf8'));
+  } catch {
+    return {};
+  }
+};
+
+const gitDirs = () => {
+  const [gitDir = '', commonDir = ''] = (
+    spawnSync(
+      'git',
+      ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'],
+      { cwd: root, encoding: 'utf8' },
+    ).stdout ?? ''
+  )
+    .trim()
+    .split('\n');
+  return { gitDir, commonDir };
+};
+
+const loadCredentials = () => {
+  const mainEnvPath = mainCheckoutEnvPath(gitDirs());
+  const credentials = resolveCredentials({
+    env: process.env,
+    localEnv: readEnvFile(path.join(root, '.env')),
+    mainEnv: mainEnvPath ? readEnvFile(mainEnvPath) : {},
+  });
+  return { credentials, mainEnvPath };
+};
 
 // ---------- dev server freshness (#103) ----------
 
@@ -417,6 +510,7 @@ const doctor = async (flags) => {
   } catch {
     /* keep the error state */
   }
+  const credentials = credentialsCheck(loadCredentials());
   const checks = [
     { name: 'node >= 20', ok: major >= 20, fix: 'install Node 20+' },
     {
@@ -447,6 +541,11 @@ const doctor = async (flags) => {
         owned: ownsDevServer(),
         stale: devStaleness(),
       }),
+      optional: true,
+    },
+    {
+      name: `test-account credentials${credentials.source ? ` (from ${credentials.source})` : ''}`,
+      ...credentials,
       optional: true,
     },
     {
@@ -587,13 +686,12 @@ const dev = async (flags) => {
 
 const login = async (flags) => {
   const origin = localOrigin(flags);
-  const email = process.env.CONTROL_EMAIL;
-  const password = process.env.CONTROL_PASSWORD;
-  if (!email || !password) {
+  const { credentials, mainEnvPath } = loadCredentials();
+  const { email, password } = credentials;
+  if (!credentials.source) {
     return report(flags, {
       ok: false,
-      error:
-        'Set CONTROL_EMAIL and CONTROL_PASSWORD (dedicated test account only, see ADR-011).',
+      error: missingCredentialsFix(mainEnvPath),
     });
   }
   const { value } = await withPage(
