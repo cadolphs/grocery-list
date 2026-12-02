@@ -76,10 +76,12 @@
       "/node_modules/",
       "/web/",
       "/scripts/",
-      "<rootDir>/.claude/worktrees/"
+      "<rootDir>/.claude/worktrees/",
+      "<rootDir>/.stryker-tmp/"
     ],
     "modulePathIgnorePatterns": [
-      "<rootDir>/.claude/worktrees/"
+      "<rootDir>/.claude/worktrees/",
+      "<rootDir>/.stryker-tmp/"
     ]
   },
   "private": true,
