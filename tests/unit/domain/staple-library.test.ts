@@ -162,6 +162,49 @@ describe('staple library', () => {
       const milkk = library.listAll().find((s) => s.id === milkkId);
       expect(milkk!.name).toBe('Milkk');
     });
+
+    it('rejects clearing a staple house area', () => {
+      const library = createStapleLibrary(createNullLibraryStorage());
+      library.addStaple({
+        name: 'Milk',
+        houseArea: 'Fridge',
+        storeLocation: { section: 'Dairy', aisleNumber: 3 },
+      });
+      const milkId = library.listAll()[0]!.id;
+
+      const result = library.updateStaple(milkId, { houseArea: ' ' });
+
+      expect(result).toEqual({
+        success: false,
+        error: 'house area is required',
+      });
+      expect(library.listAll()[0]!.houseArea).toBe('Fridge');
+    });
+
+    // #129: a one-off has no house area, so fixing its aisle must not trip the
+    // house-area check.
+    it('moves a one-off to a new store location', () => {
+      const library = createStapleLibrary(createNullLibraryStorage());
+      library.addOneOff({
+        name: 'Candles',
+        storeLocation: { section: 'Produce', aisleNumber: 1 },
+      });
+      const candlesId = library.listAll()[0]!.id;
+
+      const result = library.updateStaple(candlesId, {
+        storeLocation: { section: 'Party', aisleNumber: 9 },
+      });
+
+      expect(result).toEqual({ success: true });
+      expect(library.listAll()[0]).toEqual(
+        expect.objectContaining({
+          name: 'Candles',
+          houseArea: '',
+          type: 'one-off',
+          storeLocation: { section: 'Party', aisleNumber: 9 },
+        }),
+      );
+    });
   });
 
   describe('addOneOff', () => {

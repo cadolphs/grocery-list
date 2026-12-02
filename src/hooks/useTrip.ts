@@ -7,6 +7,7 @@ import {
   AddTripItemResult,
   AddStapleRequest,
   HouseArea,
+  StoreLocation,
   SweepDecision,
 } from '../domain/types';
 import { SweepProgress, AddTripItemWithStapleId } from '../domain/trip';
@@ -31,6 +32,10 @@ export type UseTripResult = {
   readonly syncStapleUpdate: (
     stapleId: string,
     changes: UpdateStapleChanges,
+  ) => void;
+  readonly moveToStoreSection: (
+    itemId: string,
+    storeLocation: StoreLocation,
   ) => void;
   readonly sweepProgress: SweepProgress;
 };
@@ -156,6 +161,14 @@ export const useTrip = (): UseTripResult => {
     [tripService],
   );
 
+  const moveToStoreSection = useCallback(
+    (itemId: string, storeLocation: StoreLocation): void => {
+      tripService.moveToStoreSection(itemId, storeLocation);
+      setItems(tripService.getItems());
+    },
+    [tripService],
+  );
+
   return {
     items,
     addItem,
@@ -168,6 +181,7 @@ export const useTrip = (): UseTripResult => {
     undoArea,
     startOver,
     syncStapleUpdate,
+    moveToStoreSection,
     sweepProgress,
   };
 };

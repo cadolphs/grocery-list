@@ -128,7 +128,9 @@ export const createStapleLibrary = (storage: LibraryStorage): StapleLibrary => {
       const updatedStoreLocation =
         changes.storeLocation ?? staple.storeLocation;
 
-      if (updatedHouseArea.trim() === '') {
+      // A one-off has no house area (addOneOff stores ''), so only a staple
+      // needs one (#129).
+      if (staple.type === 'staple' && updatedHouseArea.trim() === '') {
         return { success: false, error: 'house area is required' };
       }
 

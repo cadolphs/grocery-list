@@ -22,6 +22,8 @@ import {
   LibraryItem,
   AddOneOffRequest,
   AddTripItemRequest,
+  StoreLocation,
+  TripItem,
 } from '../domain/types';
 import { AisleSection } from './AisleSection';
 import { TripSummaryView } from './TripSummaryView';
@@ -39,6 +41,7 @@ export const StoreView = (): React.JSX.Element => {
     setDecision,
     addStapleAsNeeded,
     syncStapleUpdate,
+    moveToStoreSection,
   } = useTrip();
   const { tripService, stapleLibrary } = useServices();
   const { areas } = useAreas();
@@ -48,6 +51,8 @@ export const StoreView = (): React.JSX.Element => {
   const [metadataSheetVisible, setMetadataSheetVisible] = useState(false);
   const [metadataSheetItemName, setMetadataSheetItemName] = useState('');
   const [editStapleId, setEditStapleId] = useState<string | null>(null);
+  // The trip item id of a one-off being edited (#129).
+  const [editOneOffItemId, setEditOneOffItemId] = useState<string | null>(null);
   const [editInitialValues, setEditInitialValues] = useState<{
     houseArea: HouseArea;
     section: string;
@@ -78,11 +83,31 @@ export const StoreView = (): React.JSX.Element => {
     setMetadataSheetVisible(true);
   }, []);
 
-  const handleEditStaple = useCallback(
-    (name: string, area: string) => {
+  const handleEditOneOff = useCallback((item: TripItem) => {
+    setEditOneOffItemId(item.id);
+    setEditInitialValues({
+      houseArea: item.houseArea,
+      section: item.storeLocation.section,
+      aisleNumber: item.storeLocation.aisleNumber,
+    });
+    setMetadataSheetItemName(item.name);
+    setMetadataSheetVisible(true);
+  }, []);
+
+  const handleEditItem = useCallback(
+    (item: TripItem) => {
+      if (item.itemType === 'one-off') {
+        handleEditOneOff(item);
+        return;
+      }
       const staple = stapleLibrary
         .listAll()
-        .find((s) => s.name === name && s.houseArea === area);
+        .find(
+          (s) =>
+            s.type === 'staple' &&
+            s.name === item.name &&
+            s.houseArea === item.houseArea,
+        );
       if (!staple) return;
       setEditStapleId(staple.id);
       setEditInitialValues({
@@ -93,13 +118,14 @@ export const StoreView = (): React.JSX.Element => {
       setMetadataSheetItemName(staple.name);
       setMetadataSheetVisible(true);
     },
-    [stapleLibrary],
+    [stapleLibrary, handleEditOneOff],
   );
 
   const handleDismissMetadataSheet = useCallback(() => {
     setMetadataSheetVisible(false);
     setMetadataSheetItemName('');
     setEditStapleId(null);
+    setEditOneOffItemId(null);
     setEditInitialValues(null);
   }, []);
 
@@ -129,6 +155,28 @@ export const StoreView = (): React.JSX.Element => {
       syncStapleUpdate(stapleId, changes);
     },
     [stapleLibrary, syncStapleUpdate],
+  );
+
+  // The trip row moves, and so does the library one-off it was added with, so
+  // the next quick-add of it lands in the fixed section (#129).
+  const handleSaveOneOffEdit = useCallback(
+    (storeLocation: StoreLocation) => {
+      if (editOneOffItemId === null) return;
+      const tripItem = items.find((item) => item.id === editOneOffItemId);
+      // Linked by id when added from a suggestion; by name (unique among
+      // library one-offs) when added through the add sheet.
+      const libraryOneOffs = stapleLibrary
+        .listAll()
+        .filter((entry) => entry.type === 'one-off');
+      const libraryOneOff =
+        libraryOneOffs.find((entry) => entry.id === tripItem?.stapleId) ??
+        libraryOneOffs.find((entry) => entry.name === tripItem?.name);
+      if (libraryOneOff) {
+        stapleLibrary.updateStaple(libraryOneOff.id, { storeLocation });
+      }
+      moveToStoreSection(editOneOffItemId, storeLocation);
+    },
+    [editOneOffItemId, items, stapleLibrary, moveToStoreSection],
   );
 
   const handleSelectSuggestion = useCallback(
@@ -195,7 +243,7 @@ export const StoreView = (): React.JSX.Element => {
           key={sectionGroup.section}
           sectionGroup={sectionGroup}
           onItemPress={togglePutInCart}
-          onItemLongPress={handleEditStaple}
+          onItemLongPress={handleEditItem}
         />
       ))}
       <Pressable style={styles.finishButton} onPress={handleFinishTrip}>
@@ -204,8 +252,9 @@ export const StoreView = (): React.JSX.Element => {
       <MetadataBottomSheet
         visible={metadataSheetVisible}
         itemName={metadataSheetItemName}
-        mode={editStapleId ? 'edit' : 'add'}
+        mode={editStapleId || editOneOffItemId ? 'edit' : 'add'}
         editStapleId={editStapleId}
+        editKind={editOneOffItemId ? 'one-off' : 'staple'}
         initialValues={editInitialValues}
         defaultItemType="One-off"
         defaultArea={null}
@@ -216,6 +265,7 @@ export const StoreView = (): React.JSX.Element => {
         onSubmitOneOff={handleSubmitOneOff}
         onSubmitTripItem={handleSubmitTripItem}
         onSaveEdit={handleSaveEdit}
+        onSaveOneOffEdit={handleSaveOneOffEdit}
       />
     </ScrollView>
   );
