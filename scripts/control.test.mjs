@@ -4,11 +4,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   checkFeatureMap,
+  devServerCheck,
   devServerEnv,
   devServerStaleness,
+  firstFreePort,
   isScreenFile,
+  localPort,
   parseArgs,
   parseFeatureMap,
+  parsePort,
   pickFallbackBuilds,
 } from './control.mjs';
 
@@ -215,5 +219,76 @@ describe('devServerEnv', () => {
       PATH: '/bin',
       BROWSER: 'none',
     });
+  });
+});
+
+// #137: each checkout keeps its own dev server, so a worktree never proves
+// against the code of the checkout that holds the default port.
+describe('localPort', () => {
+  it('uses --port over the port dev recorded', () => {
+    assert.equal(localPort({ flagPort: '9000', recordedPort: 8082 }), 9000);
+  });
+
+  it('uses the port dev recorded when no --port is given', () => {
+    assert.equal(localPort({ recordedPort: 8082 }), 8082);
+  });
+
+  it('falls back to 8081 when dev recorded nothing', () => {
+    assert.equal(localPort({ recordedPort: null }), 8081);
+  });
+});
+
+describe('parsePort', () => {
+  it('reads the port dev wrote', () => {
+    assert.equal(parsePort('8082\n'), 8082);
+  });
+
+  it('is null for an empty or half-written file', () => {
+    assert.equal(parsePort(''), null);
+    assert.equal(parsePort('80a'), null);
+  });
+});
+
+describe('devServerCheck', () => {
+  const STALE =
+    'dev server started at 591c8e1, checkout is at 76a50d5: restart with ...';
+
+  it('passes for a server this checkout started at its HEAD', () => {
+    assert.deepEqual(devServerCheck({ owned: true, stale: null }), {
+      ok: true,
+    });
+  });
+
+  it('fails with the restart fix for its own server at another commit', () => {
+    assert.deepEqual(devServerCheck({ owned: true, stale: STALE }), {
+      ok: false,
+      fix: 'npm run control -- dev --stop && npm run control -- dev',
+    });
+  });
+
+  it('fails with the start fix when this checkout started no server', () => {
+    assert.deepEqual(devServerCheck({ owned: false, stale: null }), {
+      ok: false,
+      fix: 'npm run control -- dev',
+    });
+  });
+});
+
+describe('firstFreePort', () => {
+  const freeExcept =
+    (...taken) =>
+    async (port) =>
+      !taken.includes(port);
+
+  it('keeps the wanted port when it is free', async () => {
+    assert.equal(await firstFreePort(8081, freeExcept()), 8081);
+  });
+
+  it('moves up to the next port nothing holds', async () => {
+    assert.equal(await firstFreePort(8081, freeExcept(8081, 8082)), 8083);
+  });
+
+  it('gives up with null when every port it tries is held', async () => {
+    assert.equal(await firstFreePort(8081, async () => false), null);
   });
 });

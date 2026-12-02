@@ -4,6 +4,7 @@
 // See .claude/skills/control-grocery-list/SKILL.md for usage.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:net';
 import {
   existsSync,
   mkdirSync,
@@ -24,6 +25,7 @@ const featureMapPath = path.join(root, 'docs', 'feature-map.md');
 const screensDir = path.join(root, 'src', 'ui');
 
 const DEFAULT_PORT = 8081;
+const PORTS_TO_TRY = 20;
 const PROD_ORIGIN = 'https://grocery-list-cad.web.app';
 
 // ---------- arg parsing (pure) ----------
@@ -47,8 +49,35 @@ export const parseArgs = (argv) =>
     { positional: [], flags: {}, skip: false },
   );
 
+// Which local port a command talks to: `--port`, else the port `dev` recorded
+// for this checkout's server, else the default (#137).
+export const localPort = ({ flagPort, recordedPort }) =>
+  Number(flagPort ?? recordedPort ?? DEFAULT_PORT);
+
+const originForPort = (port) => `http://localhost:${port}`;
+
+// A port number read from a file, or null when the file holds anything else
+// (empty, half-written): the caller then falls back to the default.
+export const parsePort = (text) => {
+  const port = Number(text.trim());
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : null;
+};
+
+const devPortFile = () => path.join(stateDir, 'dev.port');
+
+// The port of this checkout's running server. Null once that server is gone
+// (stopped, crashed, reboot), so a leftover file never points commands at a
+// dead port.
+const recordedDevPort = () =>
+  ownsDevServer() && existsSync(devPortFile())
+    ? parsePort(readFileSync(devPortFile(), 'utf8'))
+    : null;
+
 const localOrigin = (flags) =>
-  flags.origin ?? `http://localhost:${flags.port ?? DEFAULT_PORT}`;
+  flags.origin ??
+  originForPort(
+    localPort({ flagPort: flags.port, recordedPort: recordedDevPort() }),
+  );
 
 const sessionFile = (origin) =>
   path.join(
@@ -67,6 +96,28 @@ export const devServerStaleness = ({ startedHead, currentHead }) =>
     : `dev server started at ${startedHead.slice(0, 7)}, checkout is at ` +
       `${currentHead.slice(0, 7)}: restart with ` +
       '`npm run control -- dev --stop` then `npm run control -- dev`';
+
+// `doctor`'s verdict on what serves the dev origin. Only a server this
+// checkout's control started, at this commit, proves this checkout's code: a
+// server another checkout started on the same port serves that checkout (#137).
+export const devServerCheck = ({ owned, stale }) => {
+  if (!owned) return { ok: false, fix: 'npm run control -- dev' };
+  return stale === null
+    ? { ok: true }
+    : {
+        ok: false,
+        fix: 'npm run control -- dev --stop && npm run control -- dev',
+      };
+};
+
+// The first port from `wanted` upward that nothing holds, or null when the
+// next few are all held.
+export const firstFreePort = async (wanted, isFree) => {
+  for (let port = wanted; port < wanted + PORTS_TO_TRY; port += 1) {
+    if (await isFree(port)) return port;
+  }
+  return null;
+};
 
 // The environment `dev` starts Expo with. No CI: under it Metro stops watching
 // files and keeps serving a bundle built before an edit (#135). Nothing needs
@@ -100,10 +151,24 @@ const runningDevPid = () => {
   return /\bexpo start\b/.test(command ?? '') ? pid : null;
 };
 
+const ownsDevServer = () => runningDevPid() !== null;
+
 const recordedDevHead = () =>
-  runningDevPid() !== null && existsSync(devHeadFile())
+  ownsDevServer() && existsSync(devHeadFile())
     ? readFileSync(devHeadFile(), 'utf8').trim()
     : null;
+
+// What to say before a page loads from a local origin other than this
+// checkout's own running server: it may serve another checkout's code (#137).
+const foreignServerWarning = (flags, origin) => {
+  const own =
+    ownsDevServer() &&
+    origin === originForPort(localPort({ recordedPort: recordedDevPort() }));
+  return flags.origin || own
+    ? null
+    : `${origin} is not a dev server this checkout started, so it may serve ` +
+        "another checkout's code: run `npm run control -- dev`";
+};
 
 // Null when git cannot say where the checkout is, or when control's own
 // server is not running (nothing known about what serves the port).
@@ -136,6 +201,18 @@ const isUp = async (origin) => {
     return false;
   }
 };
+
+const canListen = (port, host) =>
+  new Promise((resolve) => {
+    const probe = createServer();
+    probe.once('error', () => resolve(false));
+    probe.listen(port, host, () => probe.close(() => resolve(true)));
+  });
+
+// Both the wildcard address and loopback: a server bound to 127.0.0.1 alone
+// does not stop a wildcard listen on macOS.
+const isPortFree = async (port) =>
+  (await canListen(port, undefined)) && (await canListen(port, '127.0.0.1'));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -257,8 +334,8 @@ const withPage = async (flags, origin, fn) => {
   if (resolved.note && !flags.json) {
     console.error(`chromium: using ${resolved.note}`);
   }
-  const stale = devStaleness();
-  if (stale) console.error(`warning: ${stale}`);
+  const warning = foreignServerWarning(flags, origin) ?? devStaleness();
+  if (warning) console.error(`warning: ${warning}`);
   const browser = await chromium.launch({
     headless: !flags.headed,
     ...(resolved.executablePath
@@ -366,8 +443,10 @@ const doctor = async (flags) => {
     },
     {
       name: 'dev server built from this checkout',
-      ok: devStaleness() === null,
-      fix: 'npm run control -- dev --stop && npm run control -- dev',
+      ...devServerCheck({
+        owned: ownsDevServer(),
+        stale: devStaleness(),
+      }),
       optional: true,
     },
     {
@@ -389,8 +468,6 @@ const doctor = async (flags) => {
 };
 
 const dev = async (flags) => {
-  const port = Number(flags.port ?? DEFAULT_PORT);
-  const origin = `http://localhost:${port}`;
   const pidFile = devPidFile();
   const stopStarted = () => {
     const pid = Number(readFileSync(pidFile, 'utf8'));
@@ -401,10 +478,12 @@ const dev = async (flags) => {
     }
     rmSync(pidFile, { force: true });
     rmSync(devHeadFile(), { force: true });
+    rmSync(devPortFile(), { force: true });
     return pid;
   };
   if (flags.stop) {
     if (!existsSync(pidFile)) {
+      rmSync(devPortFile(), { force: true });
       return report(flags, {
         ok: true,
         lines: ['no dev server started by control'],
@@ -415,29 +494,57 @@ const dev = async (flags) => {
       lines: [`stopped dev server (pid ${stopStarted()})`],
     });
   }
-  const stale = devStaleness();
-  // devStaleness is only non-null while control's own server is running.
-  const restarting = stale !== null;
-  if (restarting) {
+  const wanted = localPort({
+    flagPort: flags.port,
+    recordedPort: recordedDevPort(),
+  });
+  // Only this checkout's own server is reused: whatever else answers on the
+  // port was built from another checkout (#137).
+  if (ownsDevServer()) {
+    const ownPort = localPort({ recordedPort: recordedDevPort() });
+    const ownOrigin = originForPort(ownPort);
+    const stale = devStaleness();
+    if (stale === null) {
+      const up = await waitFor(() => isUp(ownOrigin), 180_000);
+      const note =
+        ownPort === wanted
+          ? []
+          : [
+              `this checkout's server stays on ${ownPort}; ` +
+                `to move it run dev --stop, then dev --port ${wanted}`,
+            ];
+      return report(flags, {
+        ok: up,
+        origin: ownOrigin,
+        reused: true,
+        lines: up ? [ownOrigin, ...note] : [],
+        error: up
+          ? undefined
+          : `dev server does not answer on ${ownOrigin}; run dev --stop, then dev`,
+      });
+    }
     console.error(`restarting: ${stale}`);
     stopStarted();
-    const released = await waitFor(async () => !(await isUp(origin)), 30_000);
+    const released = await waitFor(
+      async () => !(await isUp(ownOrigin)),
+      30_000,
+    );
     if (!released) {
       return report(flags, {
         ok: false,
-        origin,
-        error: `old dev server still serves ${origin} after stopping it; free the port and run dev again`,
+        origin: ownOrigin,
+        error: `old dev server still serves ${ownOrigin} after stopping it; free the port and run dev again`,
       });
     }
   }
-  if (await isUp(origin)) {
+  const port = await firstFreePort(wanted, isPortFree);
+  if (port === null) {
     return report(flags, {
-      ok: true,
-      origin,
-      reused: true,
-      lines: [origin, ...(stale ? [`warning: ${stale}`] : [])],
+      ok: false,
+      error: `no free port from ${wanted} up; pass --port`,
     });
   }
+  const origin = originForPort(port);
   mkdirSync(stateDir, { recursive: true });
   const logPath = path.join(stateDir, 'dev.log');
   const out = openSync(logPath, 'a');
@@ -454,13 +561,26 @@ const dev = async (flags) => {
   child.unref();
   writeFileSync(pidFile, String(child.pid));
   writeFileSync(devHeadFile(), currentHead());
-  const up = await waitFor(() => isUp(origin), 180_000);
+  writeFileSync(devPortFile(), String(port));
+  // An answer on the port only counts while the process we started is alive:
+  // if Expo lost the port and quit, the answer is someone else's server.
+  const up =
+    (await waitFor(() => isUp(origin), 180_000)) &&
+    runningDevPid() === child.pid;
+  if (!up) stopStarted();
+  const note =
+    port === wanted
+      ? []
+      : [
+          `port ${wanted} is held by a server this checkout did not start; ` +
+            `this checkout's server is on ${port}`,
+        ];
   return report(flags, {
     ok: up,
     origin,
     pid: child.pid,
     log: logPath,
-    lines: up ? [origin] : [],
+    lines: up ? [origin, ...note] : [],
     error: up ? undefined : `dev server did not come up; see ${logPath}`,
   });
 };
@@ -690,7 +810,7 @@ const commands = {
   },
   dev: {
     run: dev,
-    help: 'dev [--port 8081] [--stop]   start or reuse Expo web dev server',
+    help: "dev [--port 8081] [--stop]   start or reuse this checkout's Expo web dev server",
   },
   login: {
     run: login,
