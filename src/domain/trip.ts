@@ -8,6 +8,7 @@ import {
   AddTripItemResult,
   AddStapleRequest,
   HouseArea,
+  StoreLocation,
   SweepDecision,
 } from './types';
 import { TripStorage } from '../ports/trip-storage';
@@ -52,6 +53,12 @@ export type TripService = {
   readonly stepTowardNeeded: (itemId: string) => void;
   readonly stepTowardNotNeeded: (itemId: string) => void;
   readonly setDecision: (itemId: string, decision: SweepDecision) => void;
+  // Puts one trip item in another store section (#129). A one-off added
+  // through the add sheet has no stapleId, so syncStapleUpdate cannot reach it.
+  readonly moveToStoreSection: (
+    itemId: string,
+    storeLocation: StoreLocation,
+  ) => void;
   readonly markAreaDone: (area: HouseArea) => void;
   readonly undoArea: (area: HouseArea) => void;
   readonly getSweepProgress: () => SweepProgress;
@@ -326,6 +333,10 @@ export const createTrip = (
 
     takeOutOfCart: (itemId: string) => {
       updateItem(itemId, { inCart: false, inCartAt: null });
+    },
+
+    moveToStoreSection: (itemId: string, storeLocation: StoreLocation) => {
+      updateItem(itemId, { storeLocation });
     },
 
     stepTowardNeeded: (itemId: string) => {

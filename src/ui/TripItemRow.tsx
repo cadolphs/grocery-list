@@ -53,10 +53,10 @@ export const TripItemRow = ({
   const isWeb = useIsWeb();
   const isSweepRow = mode === 'home' && item.itemType === 'staple';
 
+  // A staple is editable on Home and in the store; a one-off only in the
+  // store, where its section can be fixed mid-trip (#129).
   const canEdit =
-    (mode === 'store' || mode === 'home') &&
-    item.itemType === 'staple' &&
-    !!onLongPress;
+    !!onLongPress && (item.itemType === 'staple' || mode === 'store');
 
   const handleLongPress = (): void => {
     if (canEdit && onLongPress) {

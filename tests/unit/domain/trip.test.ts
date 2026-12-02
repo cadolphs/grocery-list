@@ -141,6 +141,45 @@ describe('Trip: putInCart persistence', () => {
   });
 });
 
+// #129: a one-off added through the add sheet has no stapleId, so fixing its
+// store section targets the trip item itself.
+describe('Trip: moveToStoreSection', () => {
+  it('moves only the named trip item and persists the move', () => {
+    const tripStorage = createNullTripStorage();
+    const trip = createTrip(tripStorage);
+    trip.initializeFromStorage([]);
+    const addOneOff = (name: string): void => {
+      trip.addItem({
+        name,
+        houseArea: 'Kitchen Cabinets',
+        storeLocation: { section: 'Produce', aisleNumber: 1 },
+        itemType: 'one-off',
+        source: 'quick-add',
+      });
+    };
+    addOneOff('Candles');
+    addOneOff('Balloons');
+
+    trip.moveToStoreSection(itemIdNamed(trip, 'Candles'), {
+      section: 'Party',
+      aisleNumber: 9,
+    });
+
+    const saved = tripStorage.loadTrip()?.items ?? [];
+    expect(saved.find((i) => i.name === 'Candles')).toEqual(
+      expect.objectContaining({
+        houseArea: 'Kitchen Cabinets',
+        itemType: 'one-off',
+        storeLocation: { section: 'Party', aisleNumber: 9 },
+      }),
+    );
+    expect(saved.find((i) => i.name === 'Balloons')?.storeLocation).toEqual({
+      section: 'Produce',
+      aisleNumber: 1,
+    });
+  });
+});
+
 describe('Trip: loadFromStorage', () => {
   it('restores trip items including checked state from storage', () => {
     const tripStorage = createNullTripStorage();

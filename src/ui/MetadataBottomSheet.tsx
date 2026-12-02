@@ -19,6 +19,7 @@ import {
   AddStapleRequest,
   AddOneOffRequest,
   AddTripItemRequest,
+  StoreLocation,
 } from '../domain/types';
 import { useIsWeb } from '../hooks/useIsWeb';
 import { theme } from './theme';
@@ -27,6 +28,9 @@ import { pressedBlock, surfaces } from './surfaces';
 type ItemTypeSelection = 'Staple' | 'One-off';
 type SheetMode = 'form' | 'duplicate-warning';
 type EditMode = 'add' | 'edit';
+// What an edit sheet edits. A one-off has no house area and is not a staple
+// to rename or delete, so its sheet edits only the store section (#129).
+type EditKind = 'staple' | 'one-off';
 
 type EditInitialValues = {
   readonly name?: string;
@@ -40,6 +44,7 @@ type MetadataBottomSheetProps = {
   readonly itemName: string;
   readonly mode?: EditMode;
   readonly editStapleId?: string | null;
+  readonly editKind?: EditKind;
   readonly initialValues?: EditInitialValues | null;
   readonly defaultItemType?: ItemTypeSelection;
   readonly defaultArea?: HouseArea | null;
@@ -62,6 +67,7 @@ type MetadataBottomSheetProps = {
     },
   ) => void;
   readonly onDeleteStaple?: (stapleId: string) => void;
+  readonly onSaveOneOffEdit?: (storeLocation: StoreLocation) => void;
 };
 
 const filterSectionSuggestions = (
@@ -157,6 +163,7 @@ export const MetadataBottomSheet = ({
   itemName,
   mode = 'add',
   editStapleId,
+  editKind = 'staple',
   initialValues,
   defaultItemType,
   defaultArea,
@@ -169,8 +176,10 @@ export const MetadataBottomSheet = ({
   onSubmitTripItem,
   onSaveEdit,
   onDeleteStaple,
+  onSaveOneOffEdit,
 }: MetadataBottomSheetProps): React.JSX.Element => {
   const isEditMode = mode === 'edit';
+  const editsOneOff = isEditMode && editKind === 'one-off';
   const isWeb = useIsWeb();
 
   const [selectedType, setSelectedType] = useState<ItemTypeSelection>(
@@ -235,7 +244,23 @@ export const MetadataBottomSheet = ({
     setSectionSuggestions([]);
   };
 
+  const enteredAisleNumber = (): number | null =>
+    aisleText ? parseInt(aisleText, 10) : null;
+
+  const handleSaveOneOffEdit = (): void => {
+    // Same fallback as adding a one-off (handleSubmit).
+    onSaveOneOffEdit?.({
+      section: section || 'Uncategorized',
+      aisleNumber: enteredAisleNumber(),
+    });
+    onDismiss();
+  };
+
   const handleSaveEdit = (): void => {
+    if (editsOneOff) {
+      handleSaveOneOffEdit();
+      return;
+    }
     if (selectedArea === null || !editStapleId || !onSaveEdit) return;
 
     const validation = validateRename(
@@ -251,7 +276,7 @@ export const MetadataBottomSheet = ({
 
     const storeLocation = {
       section,
-      aisleNumber: aisleText ? parseInt(aisleText, 10) : null,
+      aisleNumber: enteredAisleNumber(),
     };
 
     onSaveEdit(editStapleId, {
@@ -273,7 +298,7 @@ export const MetadataBottomSheet = ({
     if (selectedType === 'One-off') {
       const oneOffStoreLocation = {
         section: section || 'Uncategorized',
-        aisleNumber: aisleText ? parseInt(aisleText, 10) : null,
+        aisleNumber: enteredAisleNumber(),
       };
       if (onSubmitOneOff) {
         onSubmitOneOff({
@@ -305,7 +330,7 @@ export const MetadataBottomSheet = ({
 
     const storeLocation = {
       section,
-      aisleNumber: aisleText ? parseInt(aisleText, 10) : null,
+      aisleNumber: enteredAisleNumber(),
     };
 
     // Single source of truth: stapleLibrary.subscribe -> applyAddedStaplesToTrip
@@ -421,7 +446,7 @@ export const MetadataBottomSheet = ({
                   </Text>
 
                   {/* Name field - only shown in edit mode (rename) */}
-                  {isEditMode && (
+                  {isEditMode && !editsOneOff && (
                     <>
                       <TextInput
                         style={styles.input}
@@ -489,35 +514,36 @@ export const MetadataBottomSheet = ({
                   )}
 
                   {/* Area picker - only shown for staples (or edit mode) */}
-                  {(selectedType === 'Staple' || isEditMode) && (
-                    <View style={styles.areaContainer}>
-                      {areas.map((area) => (
-                        <Pressable
-                          key={area}
-                          testID={
-                            selectedArea === area
-                              ? `area-button-${area}-active`
-                              : `area-button-${area}`
-                          }
-                          style={[
-                            styles.areaButton,
-                            selectedArea === area && styles.areaButtonActive,
-                          ]}
-                          onPress={() => setSelectedArea(area)}
-                        >
-                          <Text
+                  {!editsOneOff &&
+                    (selectedType === 'Staple' || isEditMode) && (
+                      <View style={styles.areaContainer}>
+                        {areas.map((area) => (
+                          <Pressable
+                            key={area}
+                            testID={
+                              selectedArea === area
+                                ? `area-button-${area}-active`
+                                : `area-button-${area}`
+                            }
                             style={[
-                              styles.areaButtonText,
-                              selectedArea === area &&
-                                styles.areaButtonTextActive,
+                              styles.areaButton,
+                              selectedArea === area && styles.areaButtonActive,
                             ]}
+                            onPress={() => setSelectedArea(area)}
                           >
-                            {area}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  )}
+                            <Text
+                              style={[
+                                styles.areaButtonText,
+                                selectedArea === area &&
+                                  styles.areaButtonTextActive,
+                              ]}
+                            >
+                              {area}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
 
                   {/* Store section and aisle - shown for all item types */}
                   <TextInput
@@ -586,7 +612,7 @@ export const MetadataBottomSheet = ({
                       >
                         <Text style={styles.addButtonText}>Save Changes</Text>
                       </Pressable>
-                      {onDeleteStaple && editStapleId && (
+                      {!editsOneOff && onDeleteStaple && editStapleId && (
                         <Pressable
                           style={styles.deleteButton}
                           onPress={handleDeleteStaple}
