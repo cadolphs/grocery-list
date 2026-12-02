@@ -25,6 +25,7 @@ const featureMapPath = path.join(root, 'docs', 'feature-map.md');
 const screensDir = path.join(root, 'src', 'ui');
 
 const DEFAULT_PORT = 8081;
+const PORTS_TO_TRY = 20;
 const PROD_ORIGIN = 'https://grocery-list-cad.web.app';
 
 // ---------- arg parsing (pure) ----------
@@ -53,16 +54,30 @@ export const parseArgs = (argv) =>
 export const localPort = ({ flagPort, recordedPort }) =>
   Number(flagPort ?? recordedPort ?? DEFAULT_PORT);
 
+const originForPort = (port) => `http://localhost:${port}`;
+
+// A port number read from a file, or null when the file holds anything else
+// (empty, half-written): the caller then falls back to the default.
+export const parsePort = (text) => {
+  const port = Number(text.trim());
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : null;
+};
+
 const devPortFile = () => path.join(stateDir, 'dev.port');
 
+// The port of this checkout's running server. Null once that server is gone
+// (stopped, crashed, reboot), so a leftover file never points commands at a
+// dead port.
 const recordedDevPort = () =>
-  existsSync(devPortFile())
-    ? Number(readFileSync(devPortFile(), 'utf8'))
+  ownsDevServer() && existsSync(devPortFile())
+    ? parsePort(readFileSync(devPortFile(), 'utf8'))
     : null;
 
 const localOrigin = (flags) =>
   flags.origin ??
-  `http://localhost:${localPort({ flagPort: flags.port, recordedPort: recordedDevPort() })}`;
+  originForPort(
+    localPort({ flagPort: flags.port, recordedPort: recordedDevPort() }),
+  );
 
 const sessionFile = (origin) =>
   path.join(
@@ -97,8 +112,8 @@ export const devServerCheck = ({ owned, stale }) => {
 
 // The first port from `wanted` upward that nothing holds, or null when the
 // next few are all held.
-export const firstFreePort = async (wanted, isFree, attempts = 20) => {
-  for (let port = wanted; port < wanted + attempts; port += 1) {
+export const firstFreePort = async (wanted, isFree) => {
+  for (let port = wanted; port < wanted + PORTS_TO_TRY; port += 1) {
     if (await isFree(port)) return port;
   }
   return null;
@@ -136,15 +151,17 @@ const runningDevPid = () => {
   return /\bexpo start\b/.test(command ?? '') ? pid : null;
 };
 
+const ownsDevServer = () => runningDevPid() !== null;
+
 const recordedDevHead = () =>
-  runningDevPid() !== null && existsSync(devHeadFile())
+  ownsDevServer() && existsSync(devHeadFile())
     ? readFileSync(devHeadFile(), 'utf8').trim()
     : null;
 
 // What to say before a page loads from a local server that this checkout's
 // control did not start: it may serve another checkout's code (#137).
 const foreignServerWarning = (flags, origin) =>
-  flags.origin || runningDevPid() !== null
+  flags.origin || ownsDevServer()
     ? null
     : `${origin} is not a dev server this checkout started, so it may serve ` +
       "another checkout's code: run `npm run control -- dev`";
@@ -181,12 +198,17 @@ const isUp = async (origin) => {
   }
 };
 
-const isPortFree = (port) =>
+const canListen = (port, host) =>
   new Promise((resolve) => {
     const probe = createServer();
     probe.once('error', () => resolve(false));
-    probe.listen(port, () => probe.close(() => resolve(true)));
+    probe.listen(port, host, () => probe.close(() => resolve(true)));
   });
+
+// Both the wildcard address and loopback: a server bound to 127.0.0.1 alone
+// does not stop a wildcard listen on macOS.
+const isPortFree = async (port) =>
+  (await canListen(port, undefined)) && (await canListen(port, '127.0.0.1'));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -418,7 +440,7 @@ const doctor = async (flags) => {
     {
       name: 'dev server built from this checkout',
       ...devServerCheck({
-        owned: runningDevPid() !== null,
+        owned: ownsDevServer(),
         stale: devStaleness(),
       }),
       optional: true,
@@ -474,23 +496,30 @@ const dev = async (flags) => {
   });
   // Only this checkout's own server is reused: whatever else answers on the
   // port was built from another checkout (#137).
-  if (runningDevPid() !== null) {
-    const ownOrigin = `http://localhost:${recordedDevPort() ?? DEFAULT_PORT}`;
+  if (ownsDevServer()) {
+    const ownPort = localPort({ recordedPort: recordedDevPort() });
+    const ownOrigin = originForPort(ownPort);
     const stale = devStaleness();
-    const moved = ownOrigin !== `http://localhost:${wanted}`;
-    if (stale === null && !moved) {
+    if (stale === null) {
       const up = await waitFor(() => isUp(ownOrigin), 180_000);
+      const note =
+        ownPort === wanted
+          ? []
+          : [
+              `this checkout's server stays on ${ownPort}; ` +
+                `to move it run dev --stop, then dev --port ${wanted}`,
+            ];
       return report(flags, {
         ok: up,
         origin: ownOrigin,
         reused: true,
-        lines: up ? [ownOrigin] : [],
+        lines: up ? [ownOrigin, ...note] : [],
         error: up
           ? undefined
           : `dev server does not answer on ${ownOrigin}; run dev --stop, then dev`,
       });
     }
-    console.error(`restarting: ${stale ?? `moving to port ${wanted}`}`);
+    console.error(`restarting: ${stale}`);
     stopStarted();
     const released = await waitFor(
       async () => !(await isUp(ownOrigin)),
@@ -511,7 +540,7 @@ const dev = async (flags) => {
       error: `no free port from ${wanted} up; pass --port`,
     });
   }
-  const origin = `http://localhost:${port}`;
+  const origin = originForPort(port);
   mkdirSync(stateDir, { recursive: true });
   const logPath = path.join(stateDir, 'dev.log');
   const out = openSync(logPath, 'a');
@@ -529,7 +558,12 @@ const dev = async (flags) => {
   writeFileSync(pidFile, String(child.pid));
   writeFileSync(devHeadFile(), currentHead());
   writeFileSync(devPortFile(), String(port));
-  const up = await waitFor(() => isUp(origin), 180_000);
+  // An answer on the port only counts while the process we started is alive:
+  // if Expo lost the port and quit, the answer is someone else's server.
+  const up =
+    (await waitFor(() => isUp(origin), 180_000)) &&
+    runningDevPid() === child.pid;
+  if (!up) stopStarted();
   const note =
     port === wanted
       ? []

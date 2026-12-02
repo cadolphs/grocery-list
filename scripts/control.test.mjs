@@ -12,6 +12,7 @@ import {
   localPort,
   parseArgs,
   parseFeatureMap,
+  parsePort,
   pickFallbackBuilds,
 } from './control.mjs';
 
@@ -234,6 +235,17 @@ describe('localPort', () => {
 
   it('falls back to 8081 when dev recorded nothing', () => {
     assert.equal(localPort({ recordedPort: null }), 8081);
+  });
+});
+
+describe('parsePort', () => {
+  it('reads the port dev wrote', () => {
+    assert.equal(parsePort('8082\n'), 8082);
+  });
+
+  it('is null for an empty or half-written file', () => {
+    assert.equal(parsePort(''), null);
+    assert.equal(parsePort('80a'), null);
   });
 });
 

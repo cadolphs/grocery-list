@@ -37,7 +37,7 @@ checkout's on 8081 while you work in a worktree, `dev` starts this checkout's
 server on the next free port, prints that origin, and records the port in
 `.control/dev.port`. `browse`, `execute`, `login` and `doctor` then use the
 recorded port, so pass no `--port`; an explicit `--port` or `--origin` still
-wins. Sessions are per origin, so a new port needs its own `login`. Until `dev`
+wins. A checkout runs one server: to move it, `dev --stop` then `dev --port N`. Sessions are per origin, so a new port needs its own `login`. Until `dev`
 has run in a checkout, `doctor` does not pass "dev server built from this
 checkout", and `browse` and `execute` warn that the page may come from another
 checkout's code. `dev --stop` stops this checkout's server only and forgets the
