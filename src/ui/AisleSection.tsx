@@ -27,7 +27,8 @@ import { surfaces } from './surfaces';
 type AisleSectionProps = {
   readonly sectionGroup: SectionGroup;
   readonly onItemPress?: (itemId: string) => void;
-  readonly onItemLongPress?: (name: string, area: string) => void;
+  // The whole trip item: a staple and a one-off can share name and area.
+  readonly onItemLongPress?: (item: TripItem) => void;
 };
 
 // Section and aisle sub-group share the same in-cart/total count shape,
@@ -48,7 +49,8 @@ const aisleBadgeLabel = (aisleKey: AisleKey): string =>
 
 type ItemHandlers = {
   readonly onItemPress?: (itemId: string) => void;
-  readonly onItemLongPress?: (name: string, area: string) => void;
+  // The whole trip item: a staple and a one-off can share name and area.
+  readonly onItemLongPress?: (item: TripItem) => void;
 };
 
 const renderItemRow = (
@@ -66,7 +68,7 @@ const renderItemRow = (
       }
       onLongPress={
         handlers.onItemLongPress
-          ? () => handlers.onItemLongPress!(item.name, item.houseArea)
+          ? () => handlers.onItemLongPress!(item)
           : undefined
       }
     />

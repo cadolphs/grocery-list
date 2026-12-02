@@ -130,6 +130,37 @@ describe('store view: editing a one-off (#129)', () => {
       .find((item) => item.name === 'Candles');
     expect(libraryOneOff?.storeLocation.section).toBe('Uncategorized');
   });
+
+  // pr-review: an add-sheet one-off always gets the placeholder area, so it
+  // can share name and area with a real staple. Each row edits its own item.
+  it('a staple sharing name and area with a one-off still opens the staple editor', () => {
+    const services = createServices({ inLibrary: true });
+    services.stapleLibrary.addStaple({
+      name: 'Candles',
+      houseArea: 'Kitchen Cabinets',
+      storeLocation: { section: 'Bakery', aisleNumber: null },
+    });
+    services.tripService.addItem({
+      name: 'Candles',
+      houseArea: 'Kitchen Cabinets',
+      storeLocation: { section: 'Bakery', aisleNumber: null },
+      itemType: 'staple',
+      source: 'quick-add',
+    });
+    renderStore(services);
+
+    fireEvent(
+      within(screen.getByTestId('aisle-section-Bakery')).getByText('Candles'),
+      'longPress',
+    );
+
+    expect(
+      screen.getByTestId('area-button-Kitchen Cabinets-active'),
+    ).toBeTruthy();
+    expect(screen.getByPlaceholderText('Store section...').props.value).toBe(
+      'Bakery',
+    );
+  });
 });
 
 // Home keeps today's behavior: a one-off sits under a placeholder house area

@@ -95,22 +95,19 @@ export const StoreView = (): React.JSX.Element => {
   }, []);
 
   const handleEditItem = useCallback(
-    (name: string, area: string) => {
-      // A name belongs to one library item (GLOSSARY), so name + area picks
-      // one trip item.
-      const oneOff = items.find(
-        (item) =>
-          item.itemType === 'one-off' &&
-          item.name === name &&
-          item.houseArea === area,
-      );
-      if (oneOff) {
-        handleEditOneOff(oneOff);
+    (item: TripItem) => {
+      if (item.itemType === 'one-off') {
+        handleEditOneOff(item);
         return;
       }
       const staple = stapleLibrary
         .listAll()
-        .find((s) => s.name === name && s.houseArea === area);
+        .find(
+          (s) =>
+            s.type === 'staple' &&
+            s.name === item.name &&
+            s.houseArea === item.houseArea,
+        );
       if (!staple) return;
       setEditStapleId(staple.id);
       setEditInitialValues({
@@ -121,7 +118,7 @@ export const StoreView = (): React.JSX.Element => {
       setMetadataSheetItemName(staple.name);
       setMetadataSheetVisible(true);
     },
-    [items, stapleLibrary, handleEditOneOff],
+    [stapleLibrary, handleEditOneOff],
   );
 
   const handleDismissMetadataSheet = useCallback(() => {
@@ -166,13 +163,14 @@ export const StoreView = (): React.JSX.Element => {
     (storeLocation: StoreLocation) => {
       if (editOneOffItemId === null) return;
       const tripItem = items.find((item) => item.id === editOneOffItemId);
-      const libraryOneOff = stapleLibrary
+      // Linked by id when added from a suggestion; by name (unique among
+      // library one-offs) when added through the add sheet.
+      const libraryOneOffs = stapleLibrary
         .listAll()
-        .find(
-          (entry) =>
-            entry.type === 'one-off' &&
-            (entry.id === tripItem?.stapleId || entry.name === tripItem?.name),
-        );
+        .filter((entry) => entry.type === 'one-off');
+      const libraryOneOff =
+        libraryOneOffs.find((entry) => entry.id === tripItem?.stapleId) ??
+        libraryOneOffs.find((entry) => entry.name === tripItem?.name);
       if (libraryOneOff) {
         stapleLibrary.updateStaple(libraryOneOff.id, { storeLocation });
       }
