@@ -12,7 +12,7 @@ for `health`. Add `--json` to any command for machine-readable output.
 
 ```sh
 npm run control -- doctor                       # env check, prints the fix for each failure
-npm run control -- dev                          # start or reuse Expo web on http://localhost:8081 (restarts one it started at another commit)
+npm run control -- dev                          # start or reuse this checkout's Expo web server, 8081 unless another server holds it; prints the origin
 npm run control -- browse --anonymous --contains "Sign In"     # signed-out proof
 npm run control -- login                        # test-account session (needs env, below)
 npm run control -- browse --path / --click settings-button --contains "Section Order" --record
@@ -30,6 +30,18 @@ serving the old bundle (#103). An edit to the working tree needs no restart:
 the server watches the source files, so the next `browse` or `execute` loads the
 edited code (#135). That holds for a server `dev` started; one started another
 way with `CI` set does not watch.
+
+Each checkout has its own server (#137). `dev` reuses only a server this
+checkout's control started. When another server holds the port, say the main
+checkout's on 8081 while you work in a worktree, `dev` starts this checkout's
+server on the next free port, prints that origin, and records the port in
+`.control/dev.port`. `browse`, `execute`, `login` and `doctor` then use the
+recorded port, so pass no `--port`; an explicit `--port` or `--origin` still
+wins. Sessions are per origin, so a new port needs its own `login`. Until `dev`
+has run in a checkout, `doctor` does not pass "dev server built from this
+checkout", and `browse` and `execute` warn that the page may come from another
+checkout's code. `dev --stop` stops this checkout's server only and forgets the
+port.
 
 Artifacts (screenshots, `--record` videos, sessions, `dev.log`) go to
 `.control/`, which git ignores.
