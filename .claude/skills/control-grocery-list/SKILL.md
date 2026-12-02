@@ -28,7 +28,8 @@ restarts that server, and `doctor`, `browse` and `execute` warn while the
 running server was started at another commit: a server left running can keep
 serving the old bundle (#103). An edit to the working tree needs no restart:
 the server watches the source files, so the next `browse` or `execute` loads the
-edited code (#135).
+edited code (#135). That holds for a server `dev` started; one started another
+way with `CI` set does not watch.
 
 Artifacts (screenshots, `--record` videos, sessions, `dev.log`) go to
 `.control/`, which git ignores.
