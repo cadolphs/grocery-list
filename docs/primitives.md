@@ -22,7 +22,8 @@ services from `ServiceProvider`. No classes (ADR-009).
   holds no Undecided staple), carryover on completion
   (`initializeFromStorage`, `complete`), a sweep row's decision
   (`stepTowardNeeded`, `stepTowardNotNeeded`, `setDecision`, each by trip
-  item id, as are `putInCart` / `takeOutOfCart`), and an area's
+  item id, as are `putInCart` / `takeOutOfCart` and `moveToStoreSection`,
+  which reaches a one-off that has no staple id), and an area's
   Done / Undo (`markAreaDone`: Undecided staples become Not needed;
   `undoArea`: Not needed staples become Undecided; Needed is never touched).
   Staples start Undecided (an `addItem` request may pass `decision`; it
@@ -34,7 +35,8 @@ services from `ServiceProvider`. No classes (ADR-009).
   adrs: [product/architecture/adr-002-firestore-trip-storage.md,
   adrs/ADR-013-tri-state-sweep-decision.md]
 - **Staple library** (`staple-library.ts`: `createStapleLibrary`): recurring
-  items and their metadata. adrs: []
+  items and their metadata. `updateStaple` edits a one-off too (store section
+  only matters there: a one-off has no house area). adrs: []
 - **Area management** (`area-management.ts`: `createAreaManagement`): add,
   rename, reorder, delete-and-move house areas; add and rename reject empty
   and case-insensitive duplicate names. adrs:
