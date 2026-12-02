@@ -68,6 +68,16 @@ export const devServerStaleness = ({ startedHead, currentHead }) =>
       `${currentHead.slice(0, 7)}: restart with ` +
       '`npm run control -- dev --stop` then `npm run control -- dev`';
 
+// The environment `dev` starts Expo with. No CI: under it Metro stops watching
+// files and keeps serving a bundle built before an edit (#135). Nothing needs
+// it to stay quiet: Expo only prompts when stdout is a terminal, and here
+// stdout is the dev log.
+export const devServerEnv = (base) => {
+  const env = { ...base, BROWSER: 'none' };
+  delete env.CI;
+  return env;
+};
+
 const devHeadFile = () => path.join(stateDir, 'dev.head');
 
 const devPidFile = () => path.join(stateDir, 'dev.pid');
@@ -438,7 +448,7 @@ const dev = async (flags) => {
       cwd: root,
       detached: true,
       stdio: ['ignore', out, out],
-      env: { ...process.env, BROWSER: 'none', CI: '1' },
+      env: devServerEnv(process.env),
     },
   );
   child.unref();
