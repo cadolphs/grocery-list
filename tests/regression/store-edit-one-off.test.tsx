@@ -131,7 +131,7 @@ describe('store view: editing a one-off (#129)', () => {
     expect(libraryOneOff?.storeLocation.section).toBe('Uncategorized');
   });
 
-  // pr-review: an add-sheet one-off always gets the placeholder area, so it
+  // An add-sheet one-off always gets the placeholder area, so it
   // can share name and area with a real staple. Each row edits its own item.
   it('a staple sharing name and area with a one-off still opens the staple editor', () => {
     const services = createServices({ inLibrary: true });
