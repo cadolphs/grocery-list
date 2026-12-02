@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   checkFeatureMap,
+  devServerEnv,
   devServerStaleness,
   isScreenFile,
   parseArgs,
@@ -199,5 +200,20 @@ describe('devServerStaleness', () => {
       'dev server started at 591c8e1, checkout is at 76a50d5: ' +
         'restart with `npm run control -- dev --stop` then `npm run control -- dev`',
     );
+  });
+});
+
+// #135: under CI Metro stops watching files, so an edit never reaches a
+// bundle it has already built.
+describe('devServerEnv', () => {
+  it('drops CI, even one inherited from the caller', () => {
+    assert.equal('CI' in devServerEnv({ CI: '1', PATH: '/bin' }), false);
+  });
+
+  it('keeps the rest of the environment and never opens a browser', () => {
+    assert.deepEqual(devServerEnv({ PATH: '/bin', BROWSER: 'firefox' }), {
+      PATH: '/bin',
+      BROWSER: 'none',
+    });
   });
 });
