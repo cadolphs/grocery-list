@@ -83,14 +83,32 @@ default-exports an async function that gets Playwright's `page` and the
 ```js
 // .control/fixtures/add-item.mjs (scratch; commit only reusable fixtures)
 export default async ({ page }) => {
-  await page.getByTestId('home-scroll').waitFor();
-  // ...interact via getByTestId / getByText, assert, return a summary
+  const home = page.getByTestId('home-scroll');
+  await home.waitFor();
+  // ...interact via home.getByTestId / home.getByText, assert, return a summary
   return { ok: true };
 };
 ```
 
 React Native `testID`s render as `data-testid` on web. Screen test IDs are in
 [docs/feature-map.md](../../../docs/feature-map.md).
+
+Scope every trip item row locator to one view. Home and Store are both mounted
+at all times (the inactive one is only hidden), and a row uses the same test
+ids in each (`checked-<name>`, `edit-button-<name>`), as does its name text. An
+unscoped `page.getByTestId('checked-Milk')` matches two elements whenever both
+views show the item, and then fails with a Playwright strict mode violation,
+possibly after the fixture has already changed the test account's trip (#130).
+Start from the view's scroll container, `home-scroll` or `store-scroll`:
+
+```js
+await page.getByText('Store', { exact: true }).first().click(); // app opens on Home
+const store = page.getByTestId('store-scroll');
+await store.waitFor();
+await store.getByTestId('checked-Milk').waitFor();
+```
+
+`browse --click <testID>` cannot be scoped, so use `execute` to click a row.
 
 ## Proof
 
