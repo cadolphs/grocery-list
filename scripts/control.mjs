@@ -158,13 +158,17 @@ const recordedDevHead = () =>
     ? readFileSync(devHeadFile(), 'utf8').trim()
     : null;
 
-// What to say before a page loads from a local server that this checkout's
-// control did not start: it may serve another checkout's code (#137).
-const foreignServerWarning = (flags, origin) =>
-  flags.origin || ownsDevServer()
+// What to say before a page loads from a local origin other than this
+// checkout's own running server: it may serve another checkout's code (#137).
+const foreignServerWarning = (flags, origin) => {
+  const own =
+    ownsDevServer() &&
+    origin === originForPort(localPort({ recordedPort: recordedDevPort() }));
+  return flags.origin || own
     ? null
     : `${origin} is not a dev server this checkout started, so it may serve ` +
-      "another checkout's code: run `npm run control -- dev`";
+        "another checkout's code: run `npm run control -- dev`";
+};
 
 // Null when git cannot say where the checkout is, or when control's own
 // server is not running (nothing known about what serves the port).
@@ -330,7 +334,7 @@ const withPage = async (flags, origin, fn) => {
   if (resolved.note && !flags.json) {
     console.error(`chromium: using ${resolved.note}`);
   }
-  const warning = devStaleness() ?? foreignServerWarning(flags, origin);
+  const warning = foreignServerWarning(flags, origin) ?? devStaleness();
   if (warning) console.error(`warning: ${warning}`);
   const browser = await chromium.launch({
     headless: !flags.headed,
