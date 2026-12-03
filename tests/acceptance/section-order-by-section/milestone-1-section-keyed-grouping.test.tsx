@@ -33,6 +33,7 @@ import { createTrip } from '../../../src/domain/trip';
 import { createAreaManagement } from '../../../src/domain/area-management';
 import { ServiceProvider } from '../../../src/ui/ServiceProvider';
 import { SectionOrderSettingsScreen } from '../../../src/ui/SectionOrderSettingsScreen';
+import { makeTripItem } from '../../helpers/make-trip-item';
 
 // --- Test helpers ---
 
@@ -40,18 +41,13 @@ const tripItem = (
   name: string,
   section: string,
   aisleNumber: number | null,
-): TripItem => ({
-  id: `item-${name.toLowerCase().replace(/\s/g, '-')}`,
-  name,
-  houseArea: 'Pantry',
-  storeLocation: { section, aisleNumber },
-  itemType: 'staple',
-  stapleId: null,
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-});
+): TripItem =>
+  makeTripItem({
+    id: `item-${name.toLowerCase().replace(/\s/g, '-')}`,
+    name,
+    houseArea: 'Pantry',
+    storeLocation: { section, aisleNumber },
+  });
 
 const stapleInput = (
   name: string,

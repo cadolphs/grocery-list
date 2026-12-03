@@ -28,6 +28,7 @@ import { createStapleLibrary } from '../../src/domain/staple-library';
 import { createNullLibraryStorage } from '../../src/adapters/null/null-library-storage';
 import { createNullTripStorage } from '../../src/adapters/null/null-trip-storage';
 import { createTrip } from '../../src/domain/trip';
+import { makeTripItem } from '../helpers/make-trip-item';
 
 // Trip operations take a trip item id; these tests name the item instead.
 const itemIdNamed = (
@@ -36,19 +37,13 @@ const itemIdNamed = (
 ): string =>
   trip.getItems().find((item) => item.name === name)?.id ?? `missing-${name}`;
 
-const createTripItem = (overrides?: Partial<TripItem>): TripItem => ({
-  id: 'item-1',
-  name: 'Milk',
-  houseArea: 'Fridge',
-  storeLocation: { section: 'Dairy', aisleNumber: 2 },
-  itemType: 'staple',
-  stapleId: 'staple-1',
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-  ...overrides,
-});
+const createTripItem = (overrides?: Partial<TripItem>): TripItem =>
+  makeTripItem({
+    id: 'item-1',
+    storeLocation: { section: 'Dairy', aisleNumber: 2 },
+    stapleId: 'staple-1',
+    ...overrides,
+  });
 
 describe('home mode rows style Needed and Not needed apart', () => {
   it('tap calls onPress for staple items in home mode', () => {
@@ -162,19 +157,7 @@ describe('groupByArea excludes one-offs from area groups', () => {
 
   const ALL_AREAS = ['Fridge', 'Bathroom', 'Kitchen Cabinets'] as const;
 
-  const makeItem = (overrides: Partial<TripItem>): TripItem => ({
-    id: 'item-1',
-    name: 'Milk',
-    houseArea: 'Fridge',
-    storeLocation: { section: 'Dairy', aisleNumber: 2 },
-    itemType: 'staple',
-    stapleId: 'staple-1',
-    source: 'preloaded',
-    decision: 'needed',
-    inCart: false,
-    inCartAt: null,
-    ...overrides,
-  });
+  const makeItem = createTripItem;
 
   it('area groups contain only staple items when mix of staples and one-offs provided', () => {
     const staple = makeItem({

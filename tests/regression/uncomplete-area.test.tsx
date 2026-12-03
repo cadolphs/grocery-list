@@ -6,20 +6,10 @@ import { render, fireEvent, screen } from '@testing-library/react-native';
 import { AreaSection } from '../../src/ui/AreaSection';
 import { AreaGroup } from '../../src/domain/item-grouping';
 import { TripItem } from '../../src/domain/types';
+import { makeTripItem } from '../helpers/make-trip-item';
 
-const createTestItem = (overrides: Partial<TripItem> = {}): TripItem => ({
-  id: 'item-1',
-  name: 'Milk',
-  houseArea: 'Fridge',
-  storeLocation: { section: 'Dairy', aisleNumber: 3 },
-  itemType: 'staple',
-  stapleId: 'staple-1',
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-  ...overrides,
-});
+const createTestItem = (overrides: Partial<TripItem> = {}): TripItem =>
+  makeTripItem({ id: 'item-1', stapleId: 'staple-1', ...overrides });
 
 const createTestAreaGroup = (): AreaGroup => ({
   area: 'Fridge',

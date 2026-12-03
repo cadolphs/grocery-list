@@ -11,24 +11,21 @@ import {
   isOnShoppingList,
   partitionSectionByAisle,
 } from './item-grouping';
+import { makeTripItem } from '../../tests/helpers/make-trip-item';
 
 const makeItem = (
   name: string,
   section: string,
   aisleNumber: number | null,
   inCart: boolean = false,
-): TripItem => ({
-  id: `id-${name}`,
-  name,
-  houseArea: 'Kitchen Cabinets',
-  storeLocation: { section, aisleNumber },
-  itemType: 'staple',
-  stapleId: null,
-  source: 'preloaded',
-  decision: 'needed',
-  inCart,
-  inCartAt: null,
-});
+): TripItem =>
+  makeTripItem({
+    id: `id-${name}`,
+    name,
+    houseArea: 'Kitchen Cabinets',
+    storeLocation: { section, aisleNumber },
+    inCart,
+  });
 
 const sectionGroupFor = (section: string, items: TripItem[]) => {
   const group = groupBySection(items).find((g) => g.section === section);

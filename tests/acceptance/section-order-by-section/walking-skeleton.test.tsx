@@ -25,6 +25,7 @@ import {
   appendNewSections,
 } from '../../../src/domain/section-ordering';
 import { TripItem } from '../../../src/domain/types';
+import { makeTripItem } from '../../helpers/make-trip-item';
 
 // --- Test helpers ---
 
@@ -32,18 +33,13 @@ const tripItem = (
   name: string,
   section: string,
   aisleNumber: number | null,
-): TripItem => ({
-  id: `item-${name.toLowerCase().replace(/\s/g, '-')}`,
-  name,
-  houseArea: 'Pantry',
-  storeLocation: { section, aisleNumber },
-  itemType: 'staple',
-  stapleId: null,
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-});
+): TripItem =>
+  makeTripItem({
+    id: `item-${name.toLowerCase().replace(/\s/g, '-')}`,
+    name,
+    houseArea: 'Pantry',
+    storeLocation: { section, aisleNumber },
+  });
 
 // =============================================================================
 // WS-1: One card per section, intra-section aisle order, custom order applied

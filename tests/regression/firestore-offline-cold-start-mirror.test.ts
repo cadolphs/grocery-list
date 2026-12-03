@@ -38,6 +38,7 @@ import {
   setSnapshotMode,
   settlePendingReads,
 } from './helpers/offline-firestore-harness';
+import { makeTripItem } from '../helpers/make-trip-item';
 
 // --- Firestore mock infrastructure (shared harness) ---
 
@@ -309,19 +310,15 @@ const createInitializedAreaAdapter = async (
   return adapter;
 };
 
-const makeTripItem = (overrides: Partial<TripItem> = {}): TripItem => ({
-  id: 'trip-1',
-  name: 'Protein Powder',
-  houseArea: 'Home Gym',
-  storeLocation: { section: 'Supplements', aisleNumber: 7 },
-  itemType: 'staple',
-  stapleId: 'staple-1',
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-  ...overrides,
-});
+const makeGymTripItem = (overrides: Partial<TripItem> = {}): TripItem =>
+  makeTripItem({
+    id: 'trip-1',
+    name: 'Protein Powder',
+    houseArea: 'Home Gym',
+    storeLocation: { section: 'Supplements', aisleNumber: 7 },
+    stapleId: 'staple-1',
+    ...overrides,
+  });
 
 const visibleItemNames = (groups: AreaGroup[]): string[] =>
   groups.flatMap((group) => group.items.map((item) => item.name));
@@ -429,8 +426,8 @@ describe('Firestore area adapter — offline cold-start mirror regression', () =
     const adapterB = await createInitializedAreaAdapter();
 
     const tripItems = [
-      makeTripItem(),
-      makeTripItem({
+      makeGymTripItem(),
+      makeGymTripItem({
         id: 'trip-2',
         name: 'Detergent',
         houseArea: 'Utility Room',

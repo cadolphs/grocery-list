@@ -31,6 +31,7 @@ import {
   setSnapshotMode,
   settlePendingReads,
 } from './helpers/offline-firestore-harness';
+import { makeTripItem } from '../helpers/make-trip-item';
 
 // --- Firestore mock infrastructure (shared harness) ---
 
@@ -44,20 +45,6 @@ jest.mock(
 const TEST_UID = 'offline-coldstart-uid';
 const tripDocPath = (uid: string) => `users/${uid}/data/trip`;
 const carryoverDocPath = (uid: string) => `users/${uid}/data/carryover`;
-
-const makeTripItem = (overrides: Partial<TripItem> = {}): TripItem => ({
-  id: 'trip-item-1',
-  name: 'Milk',
-  houseArea: 'Fridge',
-  storeLocation: { section: 'Dairy', aisleNumber: 3 },
-  itemType: 'staple',
-  stapleId: null,
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-  ...overrides,
-});
 
 const makeTrip = (overrides: Partial<Trip> = {}): Trip => ({
   id: 'trip-offline-1',

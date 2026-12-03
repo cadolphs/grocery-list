@@ -11,6 +11,7 @@ import { createNullTripStorage } from '../../../src/adapters/null/null-trip-stor
 import { createNullLibraryStorage } from '../../../src/adapters/null/null-library-storage';
 import { TripItem } from '../../../src/domain/types';
 import { migrateTripIfNeeded } from '../../../src/adapters/firestore/migration';
+import { makeTripItem } from '../../helpers/make-trip-item';
 
 // Trip operations take a trip item id; these tests name the item instead.
 const itemIdNamed = (
@@ -135,30 +136,22 @@ describe('US-06: Migrate local trip to cloud storage', () => {
     // Given Clemens has carryover items "Olive Oil" and "Sponges" in local storage
     const localTripStorage = createNullTripStorage();
     const carryoverItems: TripItem[] = [
-      {
+      makeTripItem({
         id: 'carry-1',
         name: 'Olive Oil',
         houseArea: 'Kitchen Cabinets',
         storeLocation: { section: 'Oils', aisleNumber: 7 },
-        itemType: 'staple',
         stapleId: 'staple-olive-oil',
         source: 'carryover',
-        decision: 'needed',
-        inCart: false,
-        inCartAt: null,
-      },
-      {
+      }),
+      makeTripItem({
         id: 'carry-2',
         name: 'Sponges',
         houseArea: 'Kitchen Cabinets',
         storeLocation: { section: 'Cleaning', aisleNumber: 9 },
-        itemType: 'staple',
         stapleId: 'staple-sponges',
         source: 'carryover',
-        decision: 'needed',
-        inCart: false,
-        inCartAt: null,
-      },
+      }),
     ];
     localTripStorage.saveCarryover(carryoverItems);
 

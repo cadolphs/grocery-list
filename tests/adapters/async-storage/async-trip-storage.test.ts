@@ -3,24 +3,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAsyncTripStorage } from '../../../src/adapters/async-storage/async-trip-storage';
 import { Trip, TripItem } from '../../../src/domain/types';
 import { toStoredTrip } from '../../../src/domain/stored-trip';
+import { makeTripItem } from '../../helpers/make-trip-item';
 
 const TRIP_KEY = '@grocery/active_trip';
 
 const makeTrip = (overrides: Partial<Trip> = {}): Trip => ({
   id: 'trip-1',
   items: [
-    {
+    makeTripItem({
       id: 'item-1',
-      name: 'Milk',
-      houseArea: 'Fridge',
       storeLocation: { section: 'Dairy', aisleNumber: 1 },
-      itemType: 'staple',
       stapleId: 'staple-1',
-      source: 'preloaded',
-      decision: 'needed',
-      inCart: false,
-      inCartAt: null,
-    },
+    }),
   ],
   status: 'active',
   createdAt: '2026-01-01T00:00:00.000Z',
