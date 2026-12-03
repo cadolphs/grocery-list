@@ -168,6 +168,11 @@ const gitDirs = () => {
   return { gitDir, commonDir };
 };
 
+// Git runs hooks from the common dir, which a linked worktree shares with the
+// main checkout; the worktree's own `.git` is a file (#147).
+export const preCommitHookPath = ({ root, commonDir }) =>
+  path.join(commonDir || path.join(root, '.git'), 'hooks', 'pre-commit');
+
 const loadCredentials = () => {
   const mainEnvPath = mainCheckoutEnvPath(gitDirs());
   const credentials = resolveCredentials({
@@ -502,7 +507,7 @@ const listScreenFiles = () => [
 const doctor = async (flags) => {
   const origin = localOrigin(flags);
   const major = Number(process.versions.node.split('.')[0]);
-  const hook = path.join(root, '.git', 'hooks', 'pre-commit');
+  const hook = preCommitHookPath({ root, commonDir: gitDirs().commonDir });
   let chromiumState = { error: 'playwright not installed' };
   try {
     const { chromium } = await import('playwright');
