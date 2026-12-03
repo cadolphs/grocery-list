@@ -100,7 +100,7 @@ highest priority first; skip `needs-decision` issues until the maintainer
 answers and removes the label.
 
 A weekly code-health sweep (`.github/workflows/code-health.yml`, Monday,
-keyless like the review) files at most one `Code health <date>` issue
+keyless via workload identity) files at most one `Code health <date>` issue
 (`cleanup` + `P3`): up to 10 verified findings on missed reuse, dead code
 knip cannot see, the same logic in two layers, and convention drift no lint
 rule covers, plus the size outliers `node scripts/check-complexity.mjs`
