@@ -157,16 +157,14 @@ describe('groupByArea excludes one-offs from area groups', () => {
 
   const ALL_AREAS = ['Fridge', 'Bathroom', 'Kitchen Cabinets'] as const;
 
-  const makeItem = createTripItem;
-
   it('area groups contain only staple items when mix of staples and one-offs provided', () => {
-    const staple = makeItem({
+    const staple = createTripItem({
       id: 's1',
       name: 'Milk',
       itemType: 'staple',
       houseArea: 'Fridge',
     });
-    const oneOff = makeItem({
+    const oneOff = createTripItem({
       id: 'o1',
       name: 'Birthday Candles',
       itemType: 'one-off',
@@ -183,7 +181,7 @@ describe('groupByArea excludes one-offs from area groups', () => {
   });
 
   it('one-off items are excluded from all area groups', () => {
-    const oneOff = makeItem({
+    const oneOff = createTripItem({
       id: 'o1',
       name: 'Party Cups',
       itemType: 'one-off',
@@ -197,13 +195,17 @@ describe('groupByArea excludes one-offs from area groups', () => {
   });
 
   it('getOneOffItems returns only one-off items', () => {
-    const staple = makeItem({ id: 's1', name: 'Milk', itemType: 'staple' });
-    const oneOff1 = makeItem({
+    const staple = createTripItem({
+      id: 's1',
+      name: 'Milk',
+      itemType: 'staple',
+    });
+    const oneOff1 = createTripItem({
       id: 'o1',
       name: 'Birthday Candles',
       itemType: 'one-off',
     });
-    const oneOff2 = makeItem({
+    const oneOff2 = createTripItem({
       id: 'o2',
       name: 'Party Cups',
       itemType: 'one-off',

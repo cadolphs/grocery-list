@@ -44,7 +44,7 @@ const createActiveTripWithItems = (): Trip => ({
   createdAt: '2026-04-13T08:00:00Z',
   status: 'active' as const,
   items: [
-    makeTripItem({ stapleId: 'staple-1' }),
+    makeTripItem({ name: 'Milk', stapleId: 'staple-1' }),
     makeTripItem({ id: 'trip-item-2', name: 'Eggs', stapleId: 'staple-2' }),
   ],
 });
