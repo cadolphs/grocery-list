@@ -1,17 +1,7 @@
 {
-  // Disabled 2026-11-23 (#89): the Claude review workflow needs API credits
-  // the account does not have yet. Re-enable with
-  // `gh workflow enable claude-review.yml` and put "Claude review" back in
-  // each tier below. Until then the pr-review subagent (AGENTS.md) is the
-  // only pre-merge review.
-  //
-  // The Claude review workflow (.github/workflows/claude-review.yml). Matched
-  // by check name, not by login: a review with no findings posts only an issue
-  // comment, which the autopilot does not count as a review. Findings arrive as
-  // review threads, which the autopilot then makes the agent address. Dependabot
-  // and fork PRs skip the job, and a skipped check counts as present. Drafts
-  // skip it too (cost: every push was a paid run); the review starts on
-  // ready_for_review, so mark a PR ready only after the local pr-review pass.
+  // No reviewer runs on GitHub: the cloud Claude review workflow was removed
+  // (#89). The pr-review subagent (AGENTS.md) is the only automated pre-merge
+  // review, so the autopilot waits for no reviewer on any tier.
   "reviewers": {
     "low": [],
     "medium": [],
@@ -22,15 +12,11 @@
   // Agents may merge low-risk PRs with --merge once CI is green.
   "autoMergeFor": ["low"],
   "mergeMethod": "squash",
-  // Review round cap (#78). A round is one `address-review` or `fix-ci`
-  // action followed by a push that triggers a new review; the local pr-review
-  // passes (ship-pr step 2) are counted separately. The autopilot does not
-  // read these keys yet (proposed upstream for kcd-skills); the ship-pr skill
-  // applies them. At the cap: stop pushing, post one PR comment listing each
-  // unresolved thread with your position (fixed / disagrees and why / unsure),
-  // add the `needs-decision` label, and treat the PR as parked for the
-  // maintainer, whatever the tier.
-  "maxReviewRounds": 3,
+  // Cap on local pr-review passes (ship-pr step 2; #78). The autopilot does
+  // not read this key; the ship-pr skill applies it. At the cap: stop pushing,
+  // post one PR comment listing each unresolved finding with your position
+  // (fixed / disagrees and why / unsure), add the `needs-decision` label, and
+  // treat the PR as parked for the maintainer, whatever the tier.
   "maxLocalReviewPasses": 2,
   // After merge, wait up to 15 min for CI + Deploy Web to serve the merge SHA.
   "deployCheck": ["node", "scripts/check-deployed-version.mjs"]

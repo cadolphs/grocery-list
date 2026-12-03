@@ -11,7 +11,7 @@ Where the template differs from the skill's own:
 | Template | Difference from the `pr` skill | Why |
 | --- | --- | --- |
 | **Summary** | Opens with one sentence on what and why, with the issue link | The skill has no "why" section; the review's spec source is this sentence |
-| **Evidence** | Also lists `npm run verify`, the control CLI commands, and the review counts | The ship loop's proof (ship-pr steps 2 and 6) |
+| **Evidence** | Also lists `npm run verify`, the control CLI commands, and the review count | The ship loop's proof (ship-pr steps 2 and 6) |
 | `Door:`, `Blast radius:` | Plain `Name: value` lines, not bold | The check finds fields by that shape |
 | `Risk:`, `Touches:` | Added under **Merge Danger** | `Risk:` gates who merges (`AGENTS.md`, `scripts/check-risk-tier.mjs`) |
 | **Housekeeping** (`Cleanup:`, `Friction:`) | Added section | ship-pr step 7 |

@@ -28,8 +28,8 @@ This file is a map. Open the page that owns the task:
   on `git diff main...HEAD` after `npm run verify`, then fix each finding or
   answer it in the PR body. A fresh subagent, not the author's session, so it is
   not anchored on the author's reasoning. Skip for docs-only or generated-file
-  changes. Review rounds are capped (`maxReviewRounds`, `maxLocalReviewPasses`
-  in `.github/ship-pr.json`): at the cap the PR is parked for the maintainer
+  changes. Passes are capped (`maxLocalReviewPasses` in
+  `.github/ship-pr.json`): at the cap the PR is parked for the maintainer
   with the `needs-decision` label, whatever the tier (ship-pr step 5).
 - UI and visual design work: [userinterface-wiki skill](.claude/skills/userinterface-wiki/SKILL.md), 48 pruned rules on UX laws, typography and visual design (upstream: raphaelsalaja/userinterface-wiki, MIT)
 - Designing an MCP server or AI integration (board item "Connect the list to an AI"): [mcp-design skill](.claude/skills/mcp-design/SKILL.md), 17 rules distilled from Luca Rossi's Refactoring essay on MCP servers
@@ -66,13 +66,9 @@ with a reason and an expiry date (`scripts/check-audit.mjs`). Fix the
 dependency first; an expired entry fails CI again, so each exception gets
 rechecked. CI also runs weekly, since advisories appear without commits.
 
-The Claude review workflow (`.github/workflows/claude-review.yml`, keyless via
-workload identity) is **disabled** until the account has API credits (#89);
-re-enable it with `gh workflow enable claude-review.yml` and restore the
-`reviewers` in `.github/ship-pr.json`. Once enabled it reviews a PR when it is
-marked ready; drafts, Dependabot and fork PRs are not reviewed. Until then the
-pr-review subagent is the only pre-merge review. No preview environment is
-configured. When unsure, pick the higher tier.
+The pr-review subagent is the only automated pre-merge review: no review runs
+on GitHub (the cloud Claude review workflow was removed, #89). No preview
+environment is configured. When unsure, pick the higher tier.
 
 ## Native builds
 
@@ -104,7 +100,7 @@ highest priority first; skip `needs-decision` issues until the maintainer
 answers and removes the label.
 
 A weekly code-health sweep (`.github/workflows/code-health.yml`, Monday,
-keyless like the review) files at most one `Code health <date>` issue
+keyless via workload identity) files at most one `Code health <date>` issue
 (`cleanup` + `P3`): up to 10 verified findings on missed reuse, dead code
 knip cannot see, the same logic in two layers, and convention drift no lint
 rule covers, plus the size outliers `node scripts/check-complexity.mjs`
