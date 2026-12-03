@@ -38,6 +38,7 @@ import {
   setSnapshotMode,
   settlePendingReads,
 } from './helpers/offline-firestore-harness';
+import { makeTripItem } from '../helpers/make-trip-item';
 
 // --- Firestore mock infrastructure (shared harness) ---
 
@@ -92,20 +93,6 @@ type AnyWatermarkRow = WatermarkRow<WatermarkAdapter, unknown>;
 const defineRow = <A extends WatermarkAdapter, T>(
   row: WatermarkRow<A, T>,
 ): AnyWatermarkRow => row as unknown as AnyWatermarkRow;
-
-const makeTripItem = (overrides: Partial<TripItem> = {}): TripItem => ({
-  id: 'trip-item-1',
-  name: 'Milk',
-  houseArea: 'Fridge',
-  storeLocation: { section: 'Dairy', aisleNumber: 3 },
-  itemType: 'staple',
-  stapleId: null,
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-  ...overrides,
-});
 
 const makeTrip = (overrides: Partial<Trip> = {}): Trip => ({
   id: 'trip-stale-1',

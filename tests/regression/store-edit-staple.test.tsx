@@ -21,6 +21,7 @@ import { createNullAreaStorage } from '../../src/adapters/null/null-area-storage
 import { createTrip } from '../../src/domain/trip';
 import { createAreaManagement } from '../../src/domain/area-management';
 import { TripItem } from '../../src/domain/types';
+import { makeTripItem } from '../helpers/make-trip-item';
 
 // Trip operations take a trip item id; these tests name the item instead.
 const itemIdNamed = (
@@ -29,19 +30,13 @@ const itemIdNamed = (
 ): string =>
   trip.getItems().find((item) => item.name === name)?.id ?? `missing-${name}`;
 
-const createStapleTripItem = (overrides?: Partial<TripItem>): TripItem => ({
-  id: 'item-1',
-  name: 'Butter',
-  houseArea: 'Fridge',
-  storeLocation: { section: 'Dairy', aisleNumber: 3 },
-  itemType: 'staple',
-  stapleId: 'staple-1',
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-  ...overrides,
-});
+const createStapleTripItem = (overrides?: Partial<TripItem>): TripItem =>
+  makeTripItem({
+    id: 'item-1',
+    name: 'Butter',
+    stapleId: 'staple-1',
+    ...overrides,
+  });
 
 describe('long press on store item triggers edit callback', () => {
   it('calls onLongPress with name and area when long-pressed in store mode', () => {

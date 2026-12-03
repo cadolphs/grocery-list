@@ -8,6 +8,7 @@ import {
   migrateTripIfNeeded,
 } from './migration';
 import { LibraryItem, Trip, TripItem } from '../../domain/types';
+import { makeTripItem } from '../../../tests/helpers/make-trip-item';
 
 const makeStaple = (overrides: Partial<LibraryItem> = {}): LibraryItem => ({
   id: 'staple-1',
@@ -128,18 +129,12 @@ describe('migration service', () => {
   });
 
   describe('migrateTripIfNeeded', () => {
-    const makeTripItem = (name: string): TripItem => ({
-      id: `item-${name}`,
-      name,
-      houseArea: 'Fridge',
-      storeLocation: { section: 'General', aisleNumber: 1 },
-      itemType: 'staple',
-      stapleId: null,
-      source: 'preloaded',
-      decision: 'needed',
-      inCart: false,
-      inCartAt: null,
-    });
+    const tripItemNamed = (name: string): TripItem =>
+      makeTripItem({
+        id: `item-${name}`,
+        name,
+        storeLocation: { section: 'General', aisleNumber: 1 },
+      });
 
     const makeTrip = (items: TripItem[]): Trip => ({
       id: 'trip-1',
@@ -152,7 +147,7 @@ describe('migration service', () => {
       const localStorage = createNullTripStorage();
       const cloudStorage = createNullTripStorage();
 
-      const trip = makeTrip([makeTripItem('Milk'), makeTripItem('Eggs')]);
+      const trip = makeTrip([tripItemNamed('Milk'), tripItemNamed('Eggs')]);
       localStorage.saveTrip(trip);
 
       migrateTripIfNeeded(localStorage, cloudStorage);
@@ -166,9 +161,12 @@ describe('migration service', () => {
       const localStorage = createNullTripStorage();
       const cloudStorage = createNullTripStorage();
 
-      localStorage.saveTrip(makeTrip([makeTripItem('Local Item')]));
+      localStorage.saveTrip(makeTrip([tripItemNamed('Local Item')]));
       cloudStorage.saveTrip(
-        makeTrip([makeTripItem('Cloud Item 1'), makeTripItem('Cloud Item 2')]),
+        makeTrip([
+          tripItemNamed('Cloud Item 1'),
+          tripItemNamed('Cloud Item 2'),
+        ]),
       );
 
       migrateTripIfNeeded(localStorage, cloudStorage);
@@ -191,7 +189,7 @@ describe('migration service', () => {
       const localStorage = createNullTripStorage();
       const cloudStorage = createNullTripStorage();
 
-      const carryover = [makeTripItem('Olive Oil'), makeTripItem('Sponges')];
+      const carryover = [tripItemNamed('Olive Oil'), tripItemNamed('Sponges')];
       localStorage.saveCarryover(carryover);
 
       migrateTripIfNeeded(localStorage, cloudStorage);
@@ -204,8 +202,8 @@ describe('migration service', () => {
       const localStorage = createNullTripStorage();
       const cloudStorage = createNullTripStorage();
 
-      localStorage.saveCarryover([makeTripItem('Local Carryover')]);
-      cloudStorage.saveTrip(makeTrip([makeTripItem('Cloud Item')]));
+      localStorage.saveCarryover([tripItemNamed('Local Carryover')]);
+      cloudStorage.saveTrip(makeTrip([tripItemNamed('Cloud Item')]));
 
       migrateTripIfNeeded(localStorage, cloudStorage);
 

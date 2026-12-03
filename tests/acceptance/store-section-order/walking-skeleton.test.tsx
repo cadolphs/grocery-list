@@ -38,6 +38,7 @@ import { groupBySection } from '../../../src/domain/item-grouping';
 import { TripItem } from '../../../src/domain/types';
 import { sortByCustomOrder } from '../../../src/domain/section-ordering';
 import { createNullSectionOrderStorage } from '../../../src/adapters/null/null-section-order-storage';
+import { makeTripItem } from '../../helpers/make-trip-item';
 
 // --- Test helpers ---
 
@@ -50,18 +51,12 @@ const tripItem = (
   name: string,
   section: string,
   aisleNumber: number | null,
-): TripItem => ({
-  id: `item-${name.toLowerCase().replace(/\s/g, '-')}`,
-  name,
-  houseArea: 'Fridge',
-  storeLocation: { section, aisleNumber },
-  itemType: 'staple',
-  stapleId: null,
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-});
+): TripItem =>
+  makeTripItem({
+    id: `item-${name.toLowerCase().replace(/\s/g, '-')}`,
+    name,
+    storeLocation: { section, aisleNumber },
+  });
 
 // =============================================================================
 // WS-1: Custom section order overrides default sort (US-SSO-02)

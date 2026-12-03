@@ -11,19 +11,15 @@ import { render, screen } from '@testing-library/react-native';
 import { AreaSection } from '../../src/ui/AreaSection';
 import { AreaGroup } from '../../src/domain/item-grouping';
 import { TripItem } from '../../src/domain/types';
+import { makeTripItem } from '../helpers/make-trip-item';
 
-const notNeededItem: TripItem = {
+const notNeededItem: TripItem = makeTripItem({
   id: 'test-not-needed-1',
   name: 'Paper Towels',
   houseArea: 'Kitchen Cabinets',
   storeLocation: { section: 'Paper Goods', aisleNumber: 5 },
-  itemType: 'staple' as const,
-  stapleId: null,
-  source: 'preloaded' as const,
   decision: 'not-needed',
-  inCart: false,
-  inCartAt: null,
-};
+});
 
 const areaGroupWithNotNeededItem: AreaGroup = {
   area: 'Kitchen Cabinets',

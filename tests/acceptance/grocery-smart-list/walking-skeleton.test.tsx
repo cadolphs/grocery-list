@@ -32,6 +32,7 @@ import { TripItem } from '../../../src/domain/types';
 // Null adapters for testing:
 import { createNullLibraryStorage } from '../../../src/adapters/null/null-library-storage';
 import { createNullTripStorage } from '../../../src/adapters/null/null-trip-storage';
+import { makeTripItem } from '../../helpers/make-trip-item';
 
 // Trip operations take a trip item id; these tests name the item instead.
 const itemIdNamed = (
@@ -713,18 +714,13 @@ describe('WS-6: Complete Trip with Carryover', () => {
     const tripStorage = createNullTripStorage();
     const trip = createTrip(tripStorage);
     const carryover: TripItem[] = [
-      {
+      makeTripItem({
         id: 'carry-1',
         name: 'Avocados',
-        houseArea: 'Fridge',
         storeLocation: { section: 'Produce', aisleNumber: null },
         itemType: 'one-off',
-        stapleId: null,
         source: 'carryover',
-        decision: 'needed',
-        inCart: false,
-        inCartAt: null,
-      },
+      }),
     ];
     tripStorage.saveTrip({
       id: 'trip-previous',

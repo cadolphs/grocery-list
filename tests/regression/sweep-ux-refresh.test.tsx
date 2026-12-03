@@ -28,6 +28,7 @@ import { createStapleLibrary } from '../../src/domain/staple-library';
 import { createNullLibraryStorage } from '../../src/adapters/null/null-library-storage';
 import { createNullTripStorage } from '../../src/adapters/null/null-trip-storage';
 import { createTrip } from '../../src/domain/trip';
+import { makeTripItem } from '../helpers/make-trip-item';
 
 // Trip operations take a trip item id; these tests name the item instead.
 const itemIdNamed = (
@@ -36,19 +37,13 @@ const itemIdNamed = (
 ): string =>
   trip.getItems().find((item) => item.name === name)?.id ?? `missing-${name}`;
 
-const createTripItem = (overrides?: Partial<TripItem>): TripItem => ({
-  id: 'item-1',
-  name: 'Milk',
-  houseArea: 'Fridge',
-  storeLocation: { section: 'Dairy', aisleNumber: 2 },
-  itemType: 'staple',
-  stapleId: 'staple-1',
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-  ...overrides,
-});
+const createTripItem = (overrides?: Partial<TripItem>): TripItem =>
+  makeTripItem({
+    id: 'item-1',
+    storeLocation: { section: 'Dairy', aisleNumber: 2 },
+    stapleId: 'staple-1',
+    ...overrides,
+  });
 
 describe('home mode rows style Needed and Not needed apart', () => {
   it('tap calls onPress for staple items in home mode', () => {
@@ -162,28 +157,14 @@ describe('groupByArea excludes one-offs from area groups', () => {
 
   const ALL_AREAS = ['Fridge', 'Bathroom', 'Kitchen Cabinets'] as const;
 
-  const makeItem = (overrides: Partial<TripItem>): TripItem => ({
-    id: 'item-1',
-    name: 'Milk',
-    houseArea: 'Fridge',
-    storeLocation: { section: 'Dairy', aisleNumber: 2 },
-    itemType: 'staple',
-    stapleId: 'staple-1',
-    source: 'preloaded',
-    decision: 'needed',
-    inCart: false,
-    inCartAt: null,
-    ...overrides,
-  });
-
   it('area groups contain only staple items when mix of staples and one-offs provided', () => {
-    const staple = makeItem({
+    const staple = createTripItem({
       id: 's1',
       name: 'Milk',
       itemType: 'staple',
       houseArea: 'Fridge',
     });
-    const oneOff = makeItem({
+    const oneOff = createTripItem({
       id: 'o1',
       name: 'Birthday Candles',
       itemType: 'one-off',
@@ -200,7 +181,7 @@ describe('groupByArea excludes one-offs from area groups', () => {
   });
 
   it('one-off items are excluded from all area groups', () => {
-    const oneOff = makeItem({
+    const oneOff = createTripItem({
       id: 'o1',
       name: 'Party Cups',
       itemType: 'one-off',
@@ -214,13 +195,17 @@ describe('groupByArea excludes one-offs from area groups', () => {
   });
 
   it('getOneOffItems returns only one-off items', () => {
-    const staple = makeItem({ id: 's1', name: 'Milk', itemType: 'staple' });
-    const oneOff1 = makeItem({
+    const staple = createTripItem({
+      id: 's1',
+      name: 'Milk',
+      itemType: 'staple',
+    });
+    const oneOff1 = createTripItem({
       id: 'o1',
       name: 'Birthday Candles',
       itemType: 'one-off',
     });
-    const oneOff2 = makeItem({
+    const oneOff2 = createTripItem({
       id: 'o2',
       name: 'Party Cups',
       itemType: 'one-off',

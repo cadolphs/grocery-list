@@ -27,6 +27,7 @@ import {
   createNullAdapterFactories,
   withInitialize,
 } from '../helpers/null-adapter-factories';
+import { makeTripItem } from '../../helpers/make-trip-item';
 
 // Trip operations take a trip item id; these tests name the item instead.
 const itemIdNamed = (
@@ -43,30 +44,8 @@ const createActiveTripWithItems = (): Trip => ({
   createdAt: '2026-04-13T08:00:00Z',
   status: 'active' as const,
   items: [
-    {
-      id: 'trip-item-1',
-      name: 'Milk',
-      houseArea: 'Fridge',
-      storeLocation: { section: 'Dairy', aisleNumber: 3 },
-      itemType: 'staple' as const,
-      stapleId: 'staple-1',
-      source: 'preloaded' as const,
-      decision: 'needed',
-      inCart: false,
-      inCartAt: null,
-    },
-    {
-      id: 'trip-item-2',
-      name: 'Eggs',
-      houseArea: 'Fridge',
-      storeLocation: { section: 'Dairy', aisleNumber: 3 },
-      itemType: 'staple' as const,
-      stapleId: 'staple-2',
-      source: 'preloaded' as const,
-      decision: 'needed',
-      inCart: false,
-      inCartAt: null,
-    },
+    makeTripItem({ name: 'Milk', stapleId: 'staple-1' }),
+    makeTripItem({ id: 'trip-item-2', name: 'Eggs', stapleId: 'staple-2' }),
   ],
 });
 
@@ -187,18 +166,14 @@ describe('US-02: Trip onChange handler wired in initializeApp', () => {
     // When a remote device adds "Birthday Candles" and the trip update arrives
     const currentTrip = tripStorage.loadTrip();
     if (currentTrip) {
-      const newItem = {
+      const newItem = makeTripItem({
         id: 'trip-item-remote-1',
         name: 'Birthday Candles',
         houseArea: 'Kitchen Cabinets',
         storeLocation: { section: 'Baking', aisleNumber: 12 },
-        itemType: 'one-off' as const,
-        stapleId: null,
-        source: 'quick-add' as const,
-        decision: 'needed' as const,
-        inCart: false,
-        inCartAt: null,
-      };
+        itemType: 'one-off',
+        source: 'quick-add',
+      });
       tripStorage.simulateRemoteChange((s) => {
         s.saveTrip({ ...currentTrip, items: [...currentTrip.items, newItem] });
       });

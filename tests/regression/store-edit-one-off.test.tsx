@@ -21,6 +21,7 @@ import { createNullLibraryStorage } from '../../src/adapters/null/null-library-s
 import { createNullTripStorage } from '../../src/adapters/null/null-trip-storage';
 import { createTrip } from '../../src/domain/trip';
 import { TripItemRow } from '../../src/ui/TripItemRow';
+import { makeTripItem } from '../helpers/make-trip-item';
 
 const WRONG_LOCATION = { section: 'Produce', aisleNumber: 1 };
 
@@ -170,18 +171,14 @@ describe('home view: a one-off is not editable (#129)', () => {
     const onLongPress = jest.fn();
     render(
       <TripItemRow
-        item={{
+        item={makeTripItem({
           id: 'item-1',
           name: 'Candles',
           houseArea: 'Kitchen Cabinets',
           storeLocation: WRONG_LOCATION,
           itemType: 'one-off',
-          stapleId: null,
           source: 'quick-add',
-          decision: 'needed',
-          inCart: false,
-          inCartAt: null,
-        }}
+        })}
         mode="home"
         onLongPress={onLongPress}
       />,

@@ -9,6 +9,7 @@ import {
   createNullTripStorage,
   NullTripStorageWithSync,
 } from '../adapters/null/null-trip-storage';
+import { makeTripItem } from '../../tests/helpers/make-trip-item';
 
 // Trip operations take a trip item id; these tests name the item instead.
 const itemIdNamed = (
@@ -273,18 +274,13 @@ describe('TripService.subscribe', () => {
     storage.saveTrip({
       id: 'old-trip',
       items: [
-        {
+        makeTripItem({
           id: 'item-1',
           name: 'OldItem',
-          houseArea: 'Fridge',
           storeLocation: { section: 'Dairy', aisleNumber: 1 },
-          itemType: 'staple',
-          stapleId: null,
-          source: 'preloaded',
-          decision: 'needed',
           inCart: true,
           inCartAt: '2026-04-12T10:00:00Z',
-        },
+        }),
       ],
       status: 'completed',
       createdAt: '2026-04-12T09:00:00Z',
@@ -292,18 +288,13 @@ describe('TripService.subscribe', () => {
 
     // Set up carryover items
     storage.saveCarryover([
-      {
+      makeTripItem({
         id: 'carry-1',
         name: 'Leftover',
-        houseArea: 'Fridge',
         storeLocation: { section: 'Dairy', aisleNumber: 1 },
         itemType: 'one-off',
-        stapleId: null,
         source: 'carryover',
-        decision: 'needed',
-        inCart: false,
-        inCartAt: null,
-      },
+      }),
     ]);
 
     tripService.initializeFromStorage([
@@ -488,18 +479,12 @@ describe('TripService.removeItemsByStaple — id-then-(name,houseArea) fallback 
     storage.saveTrip({
       id: 'trip-fallback',
       items: [
-        {
+        makeTripItem({
           id: 'item-1',
           name: 'Bread',
           houseArea: 'Kitchen Cabinets',
           storeLocation: { section: 'Bakery', aisleNumber: 1 },
-          itemType: 'staple',
-          stapleId: null,
-          source: 'preloaded',
-          decision: 'needed',
-          inCart: false,
-          inCartAt: null,
-        },
+        }),
       ],
       status: 'active',
       createdAt: '2026-04-27T10:00:00Z',
@@ -584,30 +569,18 @@ describe('TripService.removeItemsByStaple — id-then-(name,houseArea) fallback 
     storage.saveTrip({
       id: 'trip-mix',
       items: [
-        {
+        makeTripItem({
           id: 'item-staple-null',
           name: 'Eggs',
-          houseArea: 'Fridge',
           storeLocation: { section: 'Dairy', aisleNumber: 2 },
-          itemType: 'staple',
-          stapleId: null,
-          source: 'preloaded',
-          decision: 'needed',
-          inCart: false,
-          inCartAt: null,
-        },
-        {
+        }),
+        makeTripItem({
           id: 'item-oneoff',
           name: 'Eggs',
-          houseArea: 'Fridge',
           storeLocation: { section: 'Dairy', aisleNumber: 2 },
           itemType: 'one-off',
-          stapleId: null,
           source: 'quick-add',
-          decision: 'needed',
-          inCart: false,
-          inCartAt: null,
-        },
+        }),
       ],
       status: 'active',
       createdAt: '2026-04-27T10:00:00Z',
@@ -926,31 +899,21 @@ describe('TripService.syncStapleUpdate persists and notifies', () => {
 
 const STORED_TRIP_ID = 'stored-trip';
 
-const storedTripItem: TripItem = {
+const storedTripItem: TripItem = makeTripItem({
   id: 'stored-item-1',
   name: 'StoredMilk',
-  houseArea: 'Fridge',
   storeLocation: { section: 'Dairy', aisleNumber: 1 },
-  itemType: 'staple',
   stapleId: 'staple-milk',
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-};
+});
 
-const carryoverTripItem: TripItem = {
+const carryoverTripItem: TripItem = makeTripItem({
   id: 'carry-1',
   name: 'Leftover',
   houseArea: 'Kitchen Cabinets',
   storeLocation: { section: 'Bakery', aisleNumber: 4 },
   itemType: 'one-off',
-  stapleId: null,
   source: 'carryover',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-};
+});
 
 const breadStaple: StapleInput = {
   id: 'staple-bread',
@@ -1769,17 +1732,12 @@ describe('neededStapleIds', () => {
   });
   const item = (
     overrides: Partial<TripItem> & Pick<TripItem, 'name' | 'houseArea'>,
-  ): TripItem => ({
-    id: `item-${overrides.name}-${overrides.houseArea}`,
-    storeLocation: { section: 'Dairy', aisleNumber: null },
-    itemType: 'staple',
-    stapleId: null,
-    source: 'preloaded',
-    decision: 'needed',
-    inCart: false,
-    inCartAt: null,
-    ...overrides,
-  });
+  ): TripItem =>
+    makeTripItem({
+      id: `item-${overrides.name}-${overrides.houseArea}`,
+      storeLocation: { section: 'Dairy', aisleNumber: null },
+      ...overrides,
+    });
 
   test('lists only staples whose own item is Needed, by staple id', () => {
     const fridgeMilk = staple('s-1', 'Milk', 'Fridge');

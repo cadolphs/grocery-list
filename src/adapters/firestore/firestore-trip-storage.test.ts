@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Trip, TripItem } from '../../domain/types';
 import { toStoredCarryover, toStoredTrip } from '../../domain/stored-trip';
 import { TripStorage } from '../../ports/trip-storage';
+import { makeTripItem } from '../../../tests/helpers/make-trip-item';
 
 // --- Firestore mock infrastructure ---
 
@@ -58,20 +59,6 @@ jest.mock('firebase/firestore', () => ({
 const TEST_UID = 'user-trip-123';
 const TRIP_DOC_PATH = `users/${TEST_UID}/data/trip`;
 const CARRYOVER_DOC_PATH = `users/${TEST_UID}/data/carryover`;
-
-const makeTripItem = (overrides: Partial<TripItem> = {}): TripItem => ({
-  id: 'trip-item-1',
-  name: 'Milk',
-  houseArea: 'Fridge',
-  storeLocation: { section: 'Dairy', aisleNumber: 3 },
-  itemType: 'staple',
-  stapleId: null,
-  source: 'preloaded',
-  decision: 'needed',
-  inCart: false,
-  inCartAt: null,
-  ...overrides,
-});
 
 const makeTrip = (overrides: Partial<Trip> = {}): Trip => ({
   id: 'trip-1',

@@ -103,6 +103,7 @@ const defaultFactories: AdapterFactories = {
 
 // Import the function under test
 import { initializeApp, diffStaples } from './useAppInitialization';
+import { makeTripItem } from '../../tests/helpers/make-trip-item';
 
 describe('initializeApp', () => {
   describe('acceptance: initialization creates firestore adapters when authenticated', () => {
@@ -752,30 +753,20 @@ describe('initializeApp', () => {
       capturedTripStorage!.saveTrip({
         id: 'trip-fallback-fixture',
         items: [
-          {
+          makeTripItem({
             id: 'trip-item-linked',
             name: 'Cinnamon',
             houseArea: 'Pantry',
             storeLocation: { section: 'Spices', aisleNumber: 5 },
-            itemType: 'staple',
             stapleId: cinnamonStaple.id,
-            source: 'preloaded',
-            decision: 'needed',
-            inCart: false,
-            inCartAt: null,
-          },
-          {
+          }),
+          makeTripItem({
             id: 'trip-item-legacy',
             name: 'Cinnamon',
             houseArea: 'Pantry',
             storeLocation: { section: 'Spices', aisleNumber: 5 },
-            itemType: 'staple',
-            stapleId: null,
             source: 'carryover',
-            decision: 'needed',
-            inCart: false,
-            inCartAt: null,
-          },
+          }),
         ],
         status: 'active',
         createdAt: new Date().toISOString(),

@@ -6,24 +6,17 @@ import {
   SectionGroup,
 } from '../../../src/domain/item-grouping';
 import { TripItem, HouseArea } from '../../../src/domain/types';
+import { makeTripItem } from '../../helpers/make-trip-item';
 
-const makeTripItem = (
+// This file's items: id follows the name, and the section defaults to General.
+const groupingItem = (
   overrides: Partial<TripItem> & { name: string; houseArea: HouseArea },
-): TripItem => ({
-  id: `trip-item-${overrides.name}`,
-  name: overrides.name,
-  houseArea: overrides.houseArea,
-  storeLocation: overrides.storeLocation ?? {
-    section: 'General',
-    aisleNumber: null,
-  },
-  itemType: overrides.itemType ?? 'staple',
-  stapleId: overrides.stapleId ?? null,
-  source: overrides.source ?? 'preloaded',
-  decision: overrides.decision ?? 'needed',
-  inCart: overrides.inCart ?? false,
-  inCartAt: overrides.inCartAt ?? null,
-});
+): TripItem =>
+  makeTripItem({
+    storeLocation: { section: 'General', aisleNumber: null },
+    ...overrides,
+    id: `trip-item-${overrides.name}`,
+  });
 
 const ALL_HOUSE_AREAS: HouseArea[] = [
   'Bathroom',
@@ -44,9 +37,9 @@ describe('groupByArea', () => {
 
   it('groups items under their correct house area', () => {
     const items = [
-      makeTripItem({ name: 'Whole milk', houseArea: 'Fridge' }),
-      makeTripItem({ name: 'Butter', houseArea: 'Fridge' }),
-      makeTripItem({ name: 'Shampoo', houseArea: 'Bathroom' }),
+      groupingItem({ name: 'Whole milk', houseArea: 'Fridge' }),
+      groupingItem({ name: 'Butter', houseArea: 'Fridge' }),
+      groupingItem({ name: 'Shampoo', houseArea: 'Bathroom' }),
     ];
 
     const result = groupByArea(items, ALL_HOUSE_AREAS);
@@ -64,9 +57,9 @@ describe('groupByArea', () => {
 
   it('computes totalCount as number of items in each area', () => {
     const items = [
-      makeTripItem({ name: 'Whole milk', houseArea: 'Fridge' }),
-      makeTripItem({ name: 'Butter', houseArea: 'Fridge' }),
-      makeTripItem({ name: 'Ice cream', houseArea: 'Freezer' }),
+      groupingItem({ name: 'Whole milk', houseArea: 'Fridge' }),
+      groupingItem({ name: 'Butter', houseArea: 'Fridge' }),
+      groupingItem({ name: 'Ice cream', houseArea: 'Freezer' }),
     ];
 
     const result = groupByArea(items, ALL_HOUSE_AREAS);
@@ -78,17 +71,17 @@ describe('groupByArea', () => {
 
   it('computes neededCount as the number of Needed items', () => {
     const items = [
-      makeTripItem({
+      groupingItem({
         name: 'Whole milk',
         houseArea: 'Fridge',
         decision: 'needed',
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Butter',
         houseArea: 'Fridge',
         decision: 'not-needed',
       }),
-      makeTripItem({ name: 'Yogurt', houseArea: 'Fridge', decision: 'needed' }),
+      groupingItem({ name: 'Yogurt', houseArea: 'Fridge', decision: 'needed' }),
     ];
 
     const result = groupByArea(items, ALL_HOUSE_AREAS);
@@ -108,22 +101,22 @@ describe('groupBySection', () => {
 
   it('groups items by section name regardless of aisle number', () => {
     const items = [
-      makeTripItem({
+      groupingItem({
         name: 'Bread',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 4 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Pasta',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 5 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Soap',
         houseArea: 'Bathroom',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 7 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Apple',
         houseArea: 'Kitchen Cabinets',
         storeLocation: { section: 'Produce', aisleNumber: null },
@@ -148,17 +141,17 @@ describe('groupBySection', () => {
 
   it('orders items within a section by aisleNumber ascending', () => {
     const items = [
-      makeTripItem({
+      groupingItem({
         name: 'Soap',
         houseArea: 'Bathroom',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 7 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Bread',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 4 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Pasta',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 5 },
@@ -177,17 +170,17 @@ describe('groupBySection', () => {
 
   it('orders items with null aisleNumber after numbered aisles within the same section', () => {
     const items = [
-      makeTripItem({
+      groupingItem({
         name: 'Bulk Bin Oats',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: null },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Pasta',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 5 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Bread',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 4 },
@@ -205,17 +198,17 @@ describe('groupBySection', () => {
 
   it('preserves input order as a stable secondary order for items with the same aisleNumber', () => {
     const items = [
-      makeTripItem({
+      groupingItem({
         name: 'Pasta',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 5 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Rice',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 5 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Beans',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 5 },
@@ -236,22 +229,22 @@ describe('groupBySection', () => {
     // resulting group's items array. This guards against the comparator's
     // fallback masking wiring bugs (D2).
     const items = [
-      makeTripItem({
+      groupingItem({
         name: 'Bread',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 4 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Pasta',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 5 },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Apple',
         houseArea: 'Kitchen Cabinets',
         storeLocation: { section: 'Produce', aisleNumber: null },
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Bulk Bin Oats',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: null },
@@ -268,19 +261,19 @@ describe('groupBySection', () => {
 
   it('computes totalCount and inCartCount per section', () => {
     const items = [
-      makeTripItem({
+      groupingItem({
         name: 'Bread',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 4 },
         inCart: true,
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Pasta',
         houseArea: 'Garage Pantry',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 5 },
         inCart: false,
       }),
-      makeTripItem({
+      groupingItem({
         name: 'Soap',
         houseArea: 'Bathroom',
         storeLocation: { section: 'Inner Aisles', aisleNumber: 7 },

@@ -10,6 +10,7 @@ import {
   toStoredTripItem,
 } from './stored-trip';
 import { SweepDecision, Trip, TripItem } from './types';
+import { makeTripItem } from '../../tests/helpers/make-trip-item';
 
 const storedItem = (
   needed: boolean | undefined,
@@ -233,18 +234,8 @@ describe('readStoredTrip: in cart', () => {
 });
 
 describe('toStoredTrip: contract phase writes only inCart', () => {
-  const domainItem = (inCart: boolean, inCartAt: string | null): TripItem => ({
-    id: 'item-1',
-    name: 'Milk',
-    houseArea: 'Fridge',
-    storeLocation: { section: 'Dairy', aisleNumber: 3 },
-    itemType: 'staple',
-    stapleId: 'staple-1',
-    source: 'preloaded',
-    decision: 'needed',
-    inCart,
-    inCartAt,
-  });
+  const domainItem = (inCart: boolean, inCartAt: string | null): TripItem =>
+    makeTripItem({ id: 'item-1', stapleId: 'staple-1', inCart, inCartAt });
 
   const trip = (items: TripItem[]): Trip => ({
     id: 'trip-1',
