@@ -9,13 +9,13 @@ name: Code health
 # and `P3`, at most 10 findings, none when there is nothing new. Accepted rows
 # are promoted to `Cleanup:` issues by hand (AGENTS.md, Issues and triage).
 #
-# Authentication is workload identity federation, as in claude-review.yml:
+# Authentication is workload identity federation:
 # GitHub's OIDC token is exchanged for a short-lived Anthropic token, no API
 # key secret. A scheduled or dispatched run has a different OIDC subject from
 # a pull_request run (`repo:cadolphs/grocery-list:ref:refs/heads/main`), so
 # it needs its own federation rule. The maintainer creates it in the Claude
-# Console, for the same organization, service account and workspace as the
-# review rule, with:
+# Console, for the organization, service account and workspace named in the
+# step below, with:
 #   subject:   repo:cadolphs/grocery-list:ref:refs/heads/main
 #   condition: claims.job_workflow_ref ==
 #              "cadolphs/grocery-list/.github/workflows/code-health.yml@refs/heads/main"
@@ -37,9 +37,9 @@ name: Code health
 # collaborator (the promoted `Cleanup:` issues); no stranger-authored text
 # reaches it. The tool list is narrow, repo access is read-only, and
 # `show_full_output` stays off because the logs are public. The allowlist
-# entry `Bash(gh issue create:*)` is a prefix match (same as claude-review's
-# `gh pr comment`): it does not stop `--repo`, `--assignee`, `--project`,
-# `--web` or `--body-file <any path>`, and `Write` is not path-restricted.
+# entry `Bash(gh issue create:*)` is a prefix match: it does not stop
+# `--repo`, `--assignee`, `--project`, `--web` or `--body-file <any path>`,
+# and `Write` is not path-restricted.
 # The prompt is what confines both to this repository and to the one body
 # file under $RUNNER_TEMP; the job token cannot write outside this repo.
 # Needs the `cleanup` label to exist in the repo: `gh issue create` fails
