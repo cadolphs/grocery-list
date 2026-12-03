@@ -16,6 +16,7 @@ import {
   parseFeatureMap,
   parsePort,
   pickFallbackBuilds,
+  preCommitHookPath,
   resolveCredentials,
 } from './control.mjs';
 
@@ -325,6 +326,34 @@ describe('mainCheckoutEnvPath', () => {
         commonDir: '/srv/repo.git',
       }),
       null,
+    );
+  });
+});
+
+// #147: git runs hooks from the common dir, which a linked worktree shares
+// with the main checkout; its own `.git` is a file.
+describe('preCommitHookPath', () => {
+  it("points at the main checkout's hooks from a linked worktree", () => {
+    assert.equal(
+      preCommitHookPath({
+        root: '/repo/.claude/worktrees/x',
+        commonDir: '/repo/.git',
+      }),
+      '/repo/.git/hooks/pre-commit',
+    );
+  });
+
+  it("points at the checkout's own hooks in the main checkout", () => {
+    assert.equal(
+      preCommitHookPath({ root: '/repo', commonDir: '/repo/.git' }),
+      '/repo/.git/hooks/pre-commit',
+    );
+  });
+
+  it('falls back to the checkout when git reports no common dir', () => {
+    assert.equal(
+      preCommitHookPath({ root: '/repo', commonDir: '' }),
+      '/repo/.git/hooks/pre-commit',
     );
   });
 });
